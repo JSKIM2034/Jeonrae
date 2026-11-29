@@ -5697,6 +5697,56 @@ func sintle_mesh() -> ArrayMesh:
 	prop_mesh_cache["sintle"] = m
 	return m
 
+# 나무 말뚝: 껍질 벗긴 둥근 통나무, 아래는 뾰족하게 깎이고 위는 톱으로 자른 면(나이테)에 망치 자국.
+# 가운데 (0,0,0), 아래 끝 y=-0.33, 위 y=0.47
+func stake_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("stake"):
+		return prop_mesh_cache["stake"]
+	var st := MeshKit.begin()
+	var wood := Color(0.68, 0.5, 0.3)
+	var bark := Color(0.4, 0.27, 0.16)
+	var cut := Color(0.86, 0.7, 0.48)
+	var ctrl := [
+		[-0.33, 0.0, 0.004, 0.004],
+		[-0.2, 0.0, 0.035, 0.035],
+		[-0.1, 0.0, 0.068, 0.068],
+		[0.1, 0.0, 0.072, 0.072],
+		[0.3, 0.0, 0.07, 0.07],
+		[0.44, 0.0, 0.074, 0.074],
+		[0.47, 0.0, 0.08, 0.08],
+	]
+	var rings := smooth_rings(ctrl, 4, false)
+	var colf := func(t: float, a: float) -> Color:
+		if t < 0.3:
+			# 깎아 낸 뾰족한 끝: 칼자국마다 밝기가 달라요
+			return cut.darkened(0.08 + 0.12 * absf(sin(a * 3.0)))
+		# 군데군데 남은 나무껍질과 세로 결
+		var grain := 0.08 * sin(a * 17.0 + t * 3.0)
+		var patch := clampf(sin(a * 2.0 + t * 11.0) * sin(a * 3.0 - t * 5.0) - 0.35, 0.0, 1.0)
+		return wood.lightened(grain).lerp(bark, patch * 1.6)
+	var radf := func(t: float, a: float) -> float:
+		if t < 0.3:
+			# 깎은 면 여섯 개가 보이게 조금 각지게
+			return 1.0 - 0.1 * absf(sin(a * 3.0))
+		return 1.0 + 0.04 * sin(a * 5.0 + t * 7.0)
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 24, colf, radf, false)
+	# 위의 자른 면: 나이테와 망치에 눌린 가장자리
+	var top := 0.47
+	for k in 5:
+		var r0 := 0.08 * k / 5.0
+		var r1 := 0.08 * (k + 1) / 5.0
+		for q in 24:
+			var a0 := TAU * q / 24.0
+			var a1 := TAU * (q + 1) / 24.0
+			var c0 := cut.darkened(0.12) if k % 2 == 1 else cut
+			MeshKit.quad(st, Vector3(cos(a0) * r0, top, sin(a0) * r0), Vector3(cos(a0) * r1, top, sin(a0) * r1), Vector3(cos(a1) * r1, top, sin(a1) * r1), Vector3(cos(a1) * r0, top, sin(a1) * r0), c0, c0, c0, c0)
+	for q in 7:
+		var a := TAU * q / 7.0 + 0.4
+		MeshKit.tube(st, Vector3(cos(a) * 0.075, top - 0.03, sin(a) * 0.075), Vector3(cos(a) * 0.095, top - 0.005, sin(a) * 0.095), 0.012, 0.006, cut.darkened(0.2), 4)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["stake"] = m
+	return m
+
 func straw_rope_mesh(length: float) -> ArrayMesh:
 	var key := "rope_%d" % int(length * 100.0)
 	if prop_mesh_cache.has(key):
@@ -7902,8 +7952,9 @@ func scene_make_target(at: Vector3) -> Node3D:
 			n.set_meta("from", at)
 			n.set_meta("seed", rng.randf() * TAU)
 		"kim":
-			add_mbox(n, make_color(Color(0.86, 0.66, 0.4)), Vector3(0.14, 0.75, 0.14), Vector3(0, 0.05, 0))
-			add_mbox(n, dark_wood_mat, Vector3(0.2, 0.08, 0.2), Vector3(0, 0.43, 0))
+			# 둥근 나무 말뚝 (뾰족한 끝이 호박에 박혀 있어요)
+			var stake := kit_instance(n, stake_mesh(), Vector3(0, 0.0, 0))
+			stake.rotation = Vector3(rng.randf_range(-0.15, 0.15), rng.randf() * TAU, rng.randf_range(-0.15, 0.15))
 			n.set_meta("from", at)
 		"sparrow":
 			kit_instance(n, sparrow_mesh(), Vector3(0, 0.08, 0))
