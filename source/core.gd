@@ -2205,10 +2205,7 @@ func make_well_visual(n: Node3D) -> void:
 
 func make_haystack_visual(n: Node3D) -> void:
 	if place_prop(n, "prop_hay", Vector3.ZERO):
-		for i in 3:
-			var sheaf2 := add_mcyl(n, thatch_dark_mat, 0.14, 0.2, 0.9, Vector3(-1.2 + i * 0.25, 0.45, 0.75))
-			sheaf2.rotation.z = (i - 1) * 0.15
-		add_blobs(n, [[Vector3(0.95, 0.06, 0.85), Vector3(0.22, 0.1, 0.42), Color(0.86, 0.7, 0.4)], [Vector3(1.2, 0.06, 0.9), Vector3(0.22, 0.1, 0.42), Color(0.86, 0.7, 0.4)]], thatch_blob_mat)
+		haystack_extras(n, -1.2, 0.95)
 		return
 	add_blobs(n, [
 		[Vector3(0, 0.45, 0), Vector3(1.8, 1.0, 1.4), Color(1.0, 0.92, 0.7)],
@@ -2216,10 +2213,17 @@ func make_haystack_visual(n: Node3D) -> void:
 		[Vector3(0, 1.15, 0), Vector3(0.6, 0.4, 0.5), Color(0.95, 0.85, 0.6)],
 	], thatch_blob_mat)
 	# 세워 둔 짚단과 만들다 만 짚신
+	haystack_extras(n, -1.1, 0.9)
+
+# 짚더미 옆: 세워 둔 볏짚 단 셋과 다 삼은 짚신 한 켤레 (한 덩어리 입체)
+func haystack_extras(n: Node3D, sheaf_x: float, shoe_x: float) -> void:
 	for i in 3:
-		var sheaf := add_mcyl(n, thatch_dark_mat, 0.14, 0.2, 0.9, Vector3(-1.1 + i * 0.25, 0.45, 0.75))
-		sheaf.rotation.z = (i - 1) * 0.15
-	add_blobs(n, [[Vector3(0.9, 0.06, 0.8), Vector3(0.22, 0.1, 0.42), Color(0.86, 0.7, 0.4)], [Vector3(1.15, 0.06, 0.85), Vector3(0.22, 0.1, 0.42), Color(0.86, 0.7, 0.4)]], thatch_blob_mat)
+		var sh := kit_instance(n, straw_sheaf_mesh(), Vector3(sheaf_x + i * 0.27, 0, 0.75))
+		sh.rotation = Vector3(0, i * 1.3, (i - 1) * 0.12)
+	for k in 2:
+		var shoe := kit_instance(n, jipsin_mesh(), Vector3(shoe_x + k * 0.24, 0.0, 0.85 + k * 0.05))
+		shoe.rotation.y = 0.15 - k * 0.3
+		shoe.scale = Vector3.ONE * 1.05
 
 func make_stump_visual(n: Node3D) -> void:
 	if place_prop(n, "prop_stump", Vector3.ZERO, 1.0, Color(0.45, 0.27, 0.16), 0.4):
@@ -5608,6 +5612,91 @@ func jipsin_mesh() -> ArrayMesh:
 	return m
 
 # 새끼줄: 두 가닥 짚을 꼬아 만든 줄 (z 방향, 0 에서 -length 까지)
+# 세워 둔 볏짚 단: 가는 짚 수십 가닥을 모아 허리를 새끼로 묶고, 아래는 벌어지고 위는 이삭 끝이 늘어져요 (높이 0.9)
+func straw_sheaf_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("straw_sheaf"):
+		return prop_mesh_cache["straw_sheaf"]
+	var st := MeshKit.begin()
+	var r := RandomNumberGenerator.new()
+	r.seed = 41
+	var tie_y := 0.5
+	for i in 46:
+		var a := r.randf() * TAU
+		var rr := sqrt(r.randf())
+		var col := Color(0.88, 0.74, 0.45).lerp(Color(0.7, 0.56, 0.32), r.randf()).lightened(r.randf() * 0.1)
+		var bot := Vector3(cos(a) * rr * 0.2, 0.0, sin(a) * rr * 0.2)
+		var mid := Vector3(cos(a) * rr * 0.075, tie_y, sin(a) * rr * 0.075)
+		var top := Vector3(cos(a) * rr * 0.13, 0.86 + r.randf_range(-0.05, 0.05), sin(a) * rr * 0.13)
+		MeshKit.tube(st, bot, mid, 0.009, 0.008, col, 3)
+		MeshKit.tube(st, mid, top, 0.008, 0.006, col, 3)
+		# 이삭 끝: 바깥으로 살짝 늘어져요
+		if i % 3 == 0:
+			var droop := top + Vector3(cos(a) * 0.08, -0.06, sin(a) * 0.08)
+			MeshKit.tube(st, top, droop, 0.006, 0.003, col.darkened(0.1), 3)
+	# 허리를 묶은 새끼줄 (두 번 감음)
+	for k in 2:
+		var y := tie_y - 0.03 + k * 0.05
+		for q in 14:
+			var a0 := TAU * q / 14.0
+			var a1 := TAU * (q + 1) / 14.0
+			MeshKit.tube(st, Vector3(cos(a0) * 0.085, y, sin(a0) * 0.085), Vector3(cos(a1) * 0.085, y, sin(a1) * 0.085), 0.014, 0.014, Color(0.62, 0.48, 0.28), 4)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["straw_sheaf"] = m
+	return m
+
+# 짚신 삼는 신틀: 낮은 나무 받침(다리 넷) 위에 엮은 짚 깔개, 앞쪽에 날을 거는 나무 기둥 넷 (위 판 높이 0.32)
+func sintle_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("sintle"):
+		return prop_mesh_cache["sintle"]
+	var st := MeshKit.begin()
+	var wood := Color(0.5, 0.34, 0.2)
+	var wood_dk := Color(0.36, 0.24, 0.14)
+	# 나무 판: 모서리가 둥근 납작한 판 (고리를 이어서)
+	var hw := 0.38
+	var hd := 0.28
+	var top_y := 0.3
+	var plank_rings := [[Vector3(0, top_y - 0.05, 0), hw * 0.96, hd * 0.96], [Vector3(0, top_y - 0.03, 0), hw, hd], [Vector3(0, top_y, 0), hw, hd], [Vector3(0, top_y + 0.006, 0), hw * 0.97, hd * 0.97]]
+	var colw := func(t: float, a: float) -> Color:
+		return wood.lerp(wood_dk, 0.25 + 0.25 * sin(a * 11.0))
+	var radw := func(t: float, a: float) -> float:
+		# 둥근 모서리 네모: 각도마다 반지름을 네모에 가깝게
+		var c := absf(cos(a))
+		var sn := absf(sin(a))
+		return 1.0 / pow(pow(c, 6.0) + pow(sn, 6.0), 1.0 / 6.0)
+	kit_loft(st, plank_rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 32, colw, radw)
+	# 다리 넷 (살짝 벌어진 둥근 다리)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			MeshKit.tube(st, Vector3(sx * 0.28, top_y - 0.04, sz * 0.18), Vector3(sx * 0.32, 0.0, sz * 0.21), 0.03, 0.026, wood_dk, 6)
+	# 엮은 짚 깔개: 가로세로 엮은 결이 번갈아 보여요, 가장자리는 짚을 말아 둘렀어요
+	var mw := 0.33
+	var md := 0.23
+	var nx := 16
+	var nz := 11
+	var y0 := top_y + 0.012
+	for i in nx:
+		for j in nz:
+			var x0 := -mw + 2.0 * mw * i / nx
+			var x1 := -mw + 2.0 * mw * (i + 1) / nx
+			var z0 := -md + 2.0 * md * j / nz
+			var z1 := -md + 2.0 * md * (j + 1) / nz
+			var over := (i + j) % 2 == 0
+			var col := Color(0.86, 0.72, 0.44) if over else Color(0.74, 0.6, 0.35)
+			var bump := 0.006 if over else 0.0
+			MeshKit.quad(st, Vector3(x0, y0, z0), Vector3(x0, y0 + bump, z1), Vector3(x1, y0 + bump, z1), Vector3(x1, y0, z0), col.darkened(0.06), col, col.lightened(0.06), col)
+	var edge := Color(0.7, 0.56, 0.32)
+	var corners := [Vector3(-mw, y0, -md), Vector3(mw, y0, -md), Vector3(mw, y0, md), Vector3(-mw, y0, md)]
+	for k in 4:
+		MeshKit.tube(st, corners[k], corners[(k + 1) % 4], 0.014, 0.014, edge, 6)
+	# 날을 거는 기둥 넷 (앞쪽 +x 가장자리)
+	for k in 4:
+		var z := -0.15 + k * 0.1
+		MeshKit.tube(st, Vector3(hw - 0.05, top_y, z), Vector3(hw - 0.04, top_y + 0.13, z), 0.016, 0.013, wood_dk, 6)
+		MeshKit.ball(st, Vector3(hw - 0.04, top_y + 0.13, z), Vector3(0.016, 0.01, 0.016), wood_dk, 6, 3)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["sintle"] = m
+	return m
+
 func straw_rope_mesh(length: float) -> ArrayMesh:
 	var key := "rope_%d" % int(length * 100.0)
 	if prop_mesh_cache.has(key):

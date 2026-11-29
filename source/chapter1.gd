@@ -942,7 +942,8 @@ func scene_setup(scene: String) -> void:
 			var sandal := Node3D.new()
 			sandal.position = mat_at + Vector3(0, 0.36, 0)
 			world_node(sandal)
-			add_mbox(sandal, thatch_dark_mat, Vector3(0.7, 0.06, 0.5), Vector3(0, -0.04, 0))
+			# 짚신 삼는 신틀 (나무 받침 + 엮은 짚 깔개 + 날 거는 기둥), 땅까지 다리가 닿아요
+			kit_instance(sandal, sintle_mesh(), Vector3(0, -0.33, 0))
 			var sole := Node3D.new()
 			sandal.add_child(sole)
 			kit_instance(sole, jipsin_mesh()).scale = Vector3(1.15, 1.15, 1.0)
