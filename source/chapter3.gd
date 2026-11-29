@@ -3050,8 +3050,7 @@ func start_rock_fishing() -> void:
 	hold_tool("rod")
 	var bob := Node3D.new()
 	world_node(bob)
-	add_ball(bob, Color(0.9, 0.2, 0.2), 0.08, Vector3(0, 0.05, 0))
-	add_ball(bob, Color(1, 1, 1), 0.075, Vector3(0, -0.01, 0))
+	add_bobber(bob).scale = Vector3.ONE * 1.5
 	w["bobber"] = bob
 	w["bob_at"] = sea + Vector3(0, 0.06, 0)
 	w["fight_c"] = sea + Vector3(0, 0.02, 0)

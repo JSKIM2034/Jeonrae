@@ -89,59 +89,21 @@ func start_chapter() -> void:
 	show_card(tr("흥부네 마을\n흥부와 놀부\n\n책장을 넘기자\n박꽃 핀 초가 마을이 펼쳐졌어요."), 1.0, 4.0, func():
 		if not walk_hint_seen:
 			show_walk_hint())
-# 박: 뽀얀 둥근 몸통에 은은한 골, 꼭지, 덩굴과 하얀 박꽃
+# 박: 골 진 둥근 박, 꼭지, 땅에 깔린 덩굴과 잎, 하얀 박꽃 (core.gd gourd_mesh, 한 덩어리)
 func make_gourd_visual(g: Node3D, c: Color, radius: float) -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = int(g.position.x * 10.0 + g.position.z)
-	var R := radius
-	var body := [[Vector3(0, R * 0.9, 0), Vector3(2.0 * R, 1.8 * R, 2.0 * R), c]]
-	for i in 8:
-		var a := i * TAU / 8.0
-		body.append([Vector3(cos(a) * R * 0.3, R * 0.9, sin(a) * R * 0.3), Vector3(R * 1.5, 1.74 * R, R * 1.5), c.lightened(0.07) if i % 2 == 0 else c.darkened(0.04)])
-	body.append([Vector3(-R * 0.35, R * 1.35, R * 0.55), Vector3(R * 0.5, R * 0.35, R * 0.3), c.lightened(0.3)])
-	add_blobs(g, body, blob_gloss())
-	var stem := make_color(Color(0.45, 0.4, 0.2))
-	var top := Vector3(0, R * 1.78, 0)
-	add_beam(g, stem, top, top + Vector3(0.05, R * 0.22, 0.02), R * 0.09, R * 0.09)
-	add_beam(g, stem, top + Vector3(0.05, R * 0.22, 0.02), top + Vector3(R * 0.22, R * 0.3, 0.06), R * 0.06, R * 0.06)
-	var leaves := leaf_items(Vector3.ZERO, 5, R * 0.95, r, Color(0.3, 0.56, 0.24))
-	for i in 2:
-		var a := r.randf() * TAU
-		leaves.append([Vector3(cos(a) * R * 1.4, 0.2, sin(a) * R * 1.4), Vector3(0.32, 0.08, 0.32) * R, Color(1, 1, 0.97)])
-		leaves.append([Vector3(cos(a) * R * 1.4, 0.24, sin(a) * R * 1.4), Vector3(0.1, 0.06, 0.1) * R, Color(1.0, 0.92, 0.5)])
-	add_blobs(g, leaves, null, true)
-	var vine := make_color(Color(0.28, 0.48, 0.2))
-	var prev := Vector3(0, 0.08, 0)
-	for k in 6:
-		var nxt := prev + Vector3(r.randf_range(0.2, 0.6), 0, r.randf_range(-0.5, 0.5)) * R
-		nxt.y = 0.08
-		add_beam(g, vine, prev, nxt, 0.06, 0.06)
-		prev = nxt
+	var mi := kit_instance(g, gourd_mesh(c))
+	mi.scale = Vector3.ONE * radius
+	mi.rotation.y = fmod(g.position.x * 1.7 + g.position.z * 0.9, TAU)
 
-# 처마 밑 제비 둥지: 진흙 사발 + 입 벌린 아기 제비 셋
+# 처마 밑 제비 둥지: 진흙 덩이로 쌓은 사발 + 입 벌린 아기 제비 셋 (core.gd nest_mesh, 한 덩어리)
 func make_nest_visual(n: Node3D) -> void:
 	var root := Node3D.new()
 	# 흥부네 처마 밑, 앞쪽 왼편 기둥에 붙어 있어요
 	root.position = Vector3(0.12, 1.98, -0.5)
 	root.scale = Vector3(1.45, 1.45, 1.45)
 	n.add_child(root)
-	add_mbox(root, dark_wood_mat, Vector3(0.7, 0.06, 0.45), Vector3(0, -0.2, 0))
-	var mud := []
-	var r := RandomNumberGenerator.new()
-	r.seed = 9
-	for i in 12:
-		var a := i * TAU / 12.0
-		mud.append([Vector3(cos(a) * 0.24, r.randf_range(-0.04, 0.04), sin(a) * 0.17), Vector3(0.2, 0.17, 0.17), Color(0.55, 0.42, 0.28).lightened(r.randf() * 0.15)])
-	mud.append([Vector3(0, -0.1, 0), Vector3(0.5, 0.18, 0.36), Color(0.5, 0.38, 0.25)])
-	for i in 6:
-		mud.append([Vector3(r.randf_range(-0.25, 0.25), 0.05, r.randf_range(-0.15, 0.15)), Vector3(0.3, 0.02, 0.02), Color(0.9, 0.78, 0.45), Vector3(0, r.randf_range(0, 180), r.randf_range(-20, 20))])
-	for i in 3:
-		var x := (i - 1) * 0.14
-		mud.append([Vector3(x, 0.12, 0.02), Vector3(0.13, 0.13, 0.13), Color(0.15, 0.17, 0.28)])
-		mud.append([Vector3(x, 0.09, 0.07), Vector3(0.08, 0.06, 0.04), Color(0.98, 0.95, 0.9)])
-		mud.append([Vector3(x, 0.17, 0.1), Vector3(0.09, 0.03, 0.08), Color(1.0, 0.75, 0.2), Vector3(-25, 0, 0)])
-		mud.append([Vector3(x, 0.14, 0.1), Vector3(0.08, 0.025, 0.07), Color(1.0, 0.6, 0.15), Vector3(20, 0, 0)])
-	add_blobs(root, mud)
+	add_mbox(root, dark_wood_mat, Vector3(0.7, 0.06, 0.45), Vector3(0, -0.22, 0))
+	kit_instance(root, nest_mesh())
 
 # 약초: 가는 줄기, 톱니 잎, 보랏빛 도라지꽃
 func make_herb_visual(h: Node3D) -> void:
@@ -168,20 +130,14 @@ func make_laundry_pile(n: Node3D) -> void:
 	var mi := kit_instance(n, laundry_pile_mesh(int(absf(n.position.x * 3.0 + n.position.z))))
 	mi.rotation.y = fmod(n.position.x * 1.3, TAU)
 
-# 김 서방네 호박: 골 깊은 주황 호박 + 꼭지 + 잎
+# 김 서방네 호박: 골 깊은 늙은 호박 + 각진 꼭지 + 바닥 잎과 덩굴 (core.gd pumpkin_mesh, 한 덩어리)
 func make_pumpkin(pos: Vector3, s: float, r: RandomNumberGenerator) -> void:
 	var root := Node3D.new()
 	root.position = pos
+	root.scale = Vector3.ONE * s
+	root.rotation.y = r.randf() * TAU
 	add_child(root)
-	var c := Color(0.9, 0.42, 0.06)
-	var items := []
-	for i in 8:
-		var a := i * TAU / 8.0
-		items.append([Vector3(cos(a) * 0.2 * s, 0.38 * s, sin(a) * 0.2 * s), Vector3(0.48, 0.66, 0.48) * s, c.lightened(0.06) if i % 2 == 0 else c.darkened(0.08)])
-	items.append([Vector3(0, 0.4 * s, 0), Vector3(0.8, 0.7, 0.8) * s, c])
-	add_blobs(root, items, blob_gloss())
-	add_beam(root, make_color(Color(0.42, 0.45, 0.2)), Vector3(0, 0.7 * s, 0), Vector3(0.05, 0.86 * s, 0.03), 0.07 * s, 0.07 * s)
-	add_blobs(root, leaf_items(Vector3.ZERO, 4, 0.55 * s, r, Color(0.3, 0.55, 0.24)), null, true)
+	kit_instance(root, pumpkin_mesh())
 
 # 박 첨지네 논: 논두렁 + 찰랑이는 물 + 줄 맞춘 모
 func make_paddy(center: Vector3, w: float, d: float) -> void:
@@ -845,8 +801,7 @@ func start_fishing3d() -> void:
 	hold_tool("rod")
 	var bob := Node3D.new()
 	world_node(bob)
-	add_ball(bob, Color(0.9, 0.2, 0.2), 0.07, Vector3(0, 0.05, 0))
-	add_ball(bob, Color(1, 1, 1), 0.065, Vector3(0, -0.01, 0))
+	add_bobber(bob).scale = Vector3.ONE * 1.3
 	w["bobber"] = bob
 	w["bob_at"] = POND_C + Vector3(1.0, 0.09, 0.4)
 	w["fight_c"] = POND_C + Vector3(1.0, 0.07, 0.0)
@@ -892,8 +847,7 @@ func start_creek_fishing() -> void:
 	hold_tool("rod")
 	var bob := Node3D.new()
 	world_node(bob)
-	add_ball(bob, Color(0.9, 0.2, 0.2), 0.07, Vector3(0, 0.05, 0))
-	add_ball(bob, Color(1, 1, 1), 0.065, Vector3(0, -0.01, 0))
+	add_bobber(bob).scale = Vector3.ONE * 1.3
 	w["bobber"] = bob
 	w["drift"] = 0.0
 	w["eddy_done"] = false
@@ -1186,31 +1140,33 @@ func make_fishing_pond() -> void:
 			var big := r.randf_range(0.4, 0.95)
 			stones.append([c + Vector3(cos(a) * rx * f, r.randf_range(-0.04, 0.07), sin(a) * rz * f), Vector3(big, big * r.randf_range(0.45, 0.7), big * r.randf_range(0.7, 0.95)), stone_color(r), Vector3(r.randf_range(-12, 12), r.randf_range(0, 360), r.randf_range(-12, 12))])
 	add_blobs(self, stones, stone_blob_mat)
-	# 갈대와 부들
-	var reeds := []
+	# 갈대와 부들, 연잎과 연꽃 (한 덩어리 입체, 연못 가운데를 원점으로)
+	var st := MeshKit.begin()
 	for ang in [2.2, 2.55, 3.5, 3.9, 1.3, 4.9, 5.4]:
-		var base := c + Vector3(cos(ang) * rx * 0.93, 0, sin(ang) * rz * 0.93)
+		var base := Vector3(cos(ang) * rx * 0.93, 0, sin(ang) * rz * 0.93)
 		for i in 7:
 			var p := base + Vector3(r.randf_range(-0.5, 0.5), 0, r.randf_range(-0.4, 0.4))
 			var hgt := r.randf_range(0.9, 1.5)
-			var tilt := Vector3(r.randf_range(-12, 12), 0, r.randf_range(-12, 12))
-			reeds.append([p + Vector3(0, hgt * 0.5, 0), Vector3(0.05, hgt, 0.05), Color(0.42, 0.62, 0.28), tilt])
 			if i % 2 == 0:
-				reeds.append([p + Vector3(0, hgt * 0.85, 0), Vector3(0.1, 0.3, 0.1), Color(0.48, 0.3, 0.16), tilt])
+				kit_cattail(st, p, hgt, r)
 			else:
-				reeds.append([p + Vector3(0.06, hgt * 0.35, 0), Vector3(0.16, hgt * 0.6, 0.04), Color(0.5, 0.7, 0.32), tilt + Vector3(0, 0, 18)])
-	add_blobs(self, reeds)
-	# 연잎과 연꽃
-	var pads := []
+				kit_reed(st, p, hgt * 1.1, r)
 	for i in 9:
 		var pa := r.randf_range(0.5, TAU - 0.5)
 		var pr := r.randf_range(0.35, 0.8)
-		var p := c + Vector3(cos(pa) * rx * pr, 0.085, sin(pa) * rz * pr)
-		pads.append([p, Vector3(0.75, 0.04, 0.65), Color(0.36, 0.62, 0.3).lerp(Color(0.48, 0.7, 0.34), r.randf())])
+		var p := Vector3(cos(pa) * rx * pr, 0.085, sin(pa) * rz * pr)
+		kit_lotus_pad(st, p, r.randf_range(0.28, 0.42), r.randf() * TAU, Color(0.3, 0.56, 0.26).lerp(Color(0.44, 0.66, 0.3), r.randf()))
 		if i % 3 == 0:
-			pads.append([p + Vector3(0.1, 0.08, 0), Vector3(0.24, 0.16, 0.24), Color(1.0, 0.7, 0.8)])
-			pads.append([p + Vector3(0.1, 0.14, 0), Vector3(0.1, 0.08, 0.1), Color(1.0, 0.92, 0.5)])
-	add_blobs(self, pads, null, true)
+			kit_lotus_flower(st, p + Vector3(0.12, 0.1, 0.02), 1.0)
+		elif i % 3 == 1:
+			# 오므린 꽃봉오리
+			var bp := p + Vector3(-0.1, 0.0, 0.1)
+			MeshKit.tube(st, bp, bp + Vector3(0.02, 0.32, 0), 0.012, 0.012, Color(0.36, 0.55, 0.28), 4)
+			for k in 5:
+				var a := TAU * k / 5.0
+				MeshKit.leaf(st, bp + Vector3(0.02, 0.3, 0), Vector3(cos(a) * 0.25, 1.0, sin(a) * 0.25), Vector3(-sin(a), 0, cos(a)), 0.16, 0.08, Color(0.95, 0.58, 0.72), 0.15, "oval")
+	var plants := kit_instance(self, MeshKit.finish(st), c)
+	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 나루터 (나무 발판)
 	for i in 8:
 		var plank := add_mbox(self, plank_mat, Vector3(0.42, 0.08, 1.45 + r.randf_range(-0.08, 0.08)), Vector3(c.x + rx + 0.3 - i * 0.48, 0.12, c.z + r.randf_range(-0.04, 0.04)))
@@ -1226,8 +1182,7 @@ func make_fishing_pond() -> void:
 	var bob := Node3D.new()
 	bob.position = bob_pos
 	add_child(bob)
-	add_ball(bob, Color(0.9, 0.2, 0.2), 0.08, Vector3(0, 0.04, 0))
-	add_ball(bob, Color(1, 1, 1), 0.07, Vector3(0, -0.02, 0))
+	add_bobber(bob).scale = Vector3.ONE * 1.3
 	sway_items.append([bob, bob_pos, 0, 1.3, 0.0])
 	pond_deco.append(bob)
 	# 물이 막아요 (나루터 자리는 열어 둬요)

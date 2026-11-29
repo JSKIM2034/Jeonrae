@@ -5696,6 +5696,367 @@ func swallow_wing_mesh(side: float) -> ArrayMesh:
 	prop_mesh_cache[key] = m
 	return m
 
+# ---------- 흥부네 1 (2026-11-30): 박, 호박, 제비 둥지, 연못 풀과 연꽃, 낚시찌를 한 덩어리 입체로 ----------
+# 공을 여러 개 붙이던 것을 단면 고리를 이어 짓는 방식(kit_loft)으로 다시 지었어요
+
+# 땅에 깔린 넓은 잎 한 장 + 잎자루 (박, 호박 덩굴)
+func kit_ground_leaf(st: SurfaceTool, at: Vector3, ang: float, size: float, col: Color, shape: String = "heart") -> void:
+	var dir := Vector3(cos(ang), 0.18, sin(ang))
+	var side := Vector3(-sin(ang), 0, cos(ang))
+	MeshKit.tube(st, at + Vector3(0, -0.02, 0), at - dir * size * 0.25 + Vector3(0, -0.06, 0), 0.012 * size / 0.5, 0.014 * size / 0.5, col.darkened(0.2), 4)
+	MeshKit.leaf(st, at, dir, side, size, size * 0.95, col, 0.12, shape)
+	# 가운데 잎맥이 보이게 조금 밝은 잎 한 장을 살짝 위에 겹쳐요 (좁고 길게)
+	MeshKit.leaf(st, at + Vector3(0, 0.006, 0), dir, side, size * 0.92, size * 0.08, col.lightened(0.22), 0.12, "long")
+
+# 땅 위를 기어가는 덩굴: 점들을 따라 가는 줄기, 군데군데 잎과 꽃, 끝은 꼬불꼬불 덩굴손
+func kit_vine(st: SurfaceTool, start: Vector3, steps: int, step_len: float, r: RandomNumberGenerator, leaf_col: Color, leaf_size: float, flower_col: Color, flower_every: int) -> void:
+	var p := start
+	var ang := atan2(start.z, start.x)
+	var vine := Color(0.3, 0.48, 0.2)
+	for k in steps:
+		ang += r.randf_range(-0.6, 0.6)
+		var nxt := p + Vector3(cos(ang), 0, sin(ang)) * step_len
+		nxt.y = 0.05 + r.randf_range(0.0, 0.03)
+		MeshKit.tube(st, p, nxt, 0.028, 0.025, vine, 5)
+		if k % 2 == 0:
+			var la := ang + (1.3 if k % 4 == 0 else -1.3)
+			kit_ground_leaf(st, nxt + Vector3(cos(la), 0, sin(la)) * leaf_size * 0.3 + Vector3(0, 0.04, 0), la, leaf_size * r.randf_range(0.85, 1.1), leaf_col.lerp(leaf_col.lightened(0.15), r.randf()))
+		if flower_every > 0 and k % flower_every == flower_every - 1:
+			var fp := nxt + Vector3(0, 0.16, 0)
+			MeshKit.tube(st, nxt, fp, 0.012, 0.01, vine, 4)
+			MeshKit.flower(st, fp, 5, 0.14, 0.13, flower_col, Color(0.95, 0.85, 0.4), 0.55)
+		p = nxt
+	# 덩굴손: 끝에서 작게 말려 올라가요
+	for q in 10:
+		var a0 := q * 0.9
+		var a1 := (q + 1) * 0.9
+		var rr := 0.06 * (1.0 - q / 12.0)
+		MeshKit.tube(st, p + Vector3(cos(a0) * rr, 0.06 + q * 0.012, sin(a0) * rr), p + Vector3(cos(a1) * rr, 0.06 + (q + 1) * 0.012, sin(a1) * rr), 0.006, 0.005, vine, 3)
+
+# 흥부네 박: 키 1.8, 반지름 1 (노드 scale 로 크기를 맞춰요). 둥근 몸에 얕은 골 열두 줄, 위는 뽀얗고 아래는
+# 풋빛, 꼭지와 꽃받침, 땅에 깔린 덩굴과 하트 모양 잎, 하얀 박꽃
+func gourd_mesh(c: Color) -> ArrayMesh:
+	var key := "gourd_%s" % c.to_html()
+	if prop_mesh_cache.has(key):
+		return prop_mesh_cache[key]
+	var st := MeshKit.begin()
+	var ctrl := [
+		[0.0, 0.0, 0.3, 0.3],
+		[0.06, 0.0, 0.6, 0.6],
+		[0.3, 0.0, 0.88, 0.88],
+		[0.7, 0.0, 1.0, 1.0],
+		[1.1, 0.0, 0.97, 0.97],
+		[1.45, 0.0, 0.78, 0.78],
+		[1.68, 0.0, 0.42, 0.42],
+		[1.79, 0.0, 0.08, 0.08],
+	]
+	var rings := smooth_rings(ctrl, 5, false)
+	var light := c.lightened(0.2)
+	var low := c.darkened(0.22).lerp(Color(0.36, 0.48, 0.2), 0.35)
+	var colf := func(t: float, a: float) -> Color:
+		var s := sin(a * 6.0)
+		var g := exp(-(s * s) / 0.05)
+		var k := c.lerp(light, clampf((t - 0.45) * 1.8, 0.0, 1.0))
+		k = k.lerp(low, clampf((0.32 - t) * 3.0, 0.0, 1.0))
+		# 햇빛에 바랜 얼룩 몇 군데
+		k = k.lerp(light, clampf(sin(a * 3.0 + t * 9.0) * sin(a * 2.0 - t * 4.0) - 0.6, 0.0, 1.0))
+		return k.darkened(g * 0.2)
+	var radf := func(t: float, a: float) -> float:
+		var s := sin(a * 6.0)
+		var g := exp(-(s * s) / 0.05)
+		var fade := sin(PI * clampf(t, 0.0, 1.0))
+		return 1.0 - g * 0.045 * fade + 0.014 * sin(a * 3.0 + t * 5.0) * fade
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 48, colf, radf)
+	# 박이 앉은 자리: 눌린 흙과 마른 짚 몇 가닥 (떠 보이지 않게)
+	MeshKit.ball(st, Vector3(0, 0.0, 0), Vector3(0.95, 0.04, 0.95), Color(0.4, 0.34, 0.22), 16, 3)
+	var rs := RandomNumberGenerator.new()
+	rs.seed = 5
+	for i in 9:
+		var a := rs.randf() * TAU
+		var p0 := Vector3(cos(a) * 0.7, 0.03, sin(a) * 0.7)
+		var d := Vector3(cos(a + 1.4), 0, sin(a + 1.4)) * rs.randf_range(0.2, 0.35)
+		MeshKit.tube(st, p0, p0 + d, 0.012, 0.01, Color(0.85, 0.74, 0.45), 3)
+	# 꽃받침 (다섯 장, 꼭지 둘레에 납작하게) 과 휘어진 꼭지
+	var top := Vector3(0, 1.77, 0)
+	for i in 5:
+		var a := i * TAU / 5.0 + 0.3
+		var out := Vector3(cos(a), -0.25, sin(a))
+		MeshKit.leaf(st, top + Vector3(0, 0.01, 0), out, Vector3(-sin(a), 0, cos(a)), 0.16, 0.08, Color(0.32, 0.42, 0.18), 0.05, "oval")
+	var stem := Color(0.42, 0.4, 0.2)
+	var s1 := top + Vector3(0.03, 0.14, 0.01)
+	var s2 := s1 + Vector3(0.1, 0.08, 0.03)
+	var s3 := s2 + Vector3(0.12, -0.01, 0.04)
+	MeshKit.tube(st, top + Vector3(0, -0.02, 0), s1, 0.055, 0.045, stem, 6)
+	MeshKit.tube(st, s1, s2, 0.045, 0.036, stem, 6)
+	MeshKit.tube(st, s2, s3, 0.036, 0.03, stem.darkened(0.15), 6)
+	# 덩굴 둘 (밑동에서 양쪽으로), 잎과 박꽃
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	kit_vine(st, Vector3(0.72, 0.05, 0.3), 7, 0.32, r, Color(0.3, 0.55, 0.24), 0.42, Color(1.0, 1.0, 0.97), 3)
+	kit_vine(st, Vector3(-0.66, 0.05, -0.42), 6, 0.3, r, Color(0.28, 0.52, 0.22), 0.38, Color(1.0, 1.0, 0.97), 3)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache[key] = m
+	return m
+
+# 김 서방네 늙은 호박: 지름 약 1 (s=1). 납작하고 골 깊은 열 쪽, 쑥 들어간 꼭대기에 굵고 각진 꼭지,
+# 골마다 짙은 줄, 바닥 잎 넷과 덩굴손
+func pumpkin_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("pumpkin"):
+		return prop_mesh_cache["pumpkin"]
+	var st := MeshKit.begin()
+	var ctrl := [
+		[0.0, 0.0, 0.1, 0.1],
+		[0.05, 0.0, 0.36, 0.36],
+		[0.17, 0.0, 0.5, 0.5],
+		[0.34, 0.0, 0.53, 0.53],
+		[0.5, 0.0, 0.47, 0.47],
+		[0.6, 0.0, 0.32, 0.32],
+		[0.63, 0.0, 0.14, 0.14],
+		[0.6, 0.0, 0.04, 0.04],
+	]
+	var rings := smooth_rings(ctrl, 5, false)
+	var c := Color(0.9, 0.44, 0.07)
+	var hi := Color(0.98, 0.66, 0.2)
+	var colf := func(t: float, a: float) -> Color:
+		var s := sin(a * 5.0)
+		var g := exp(-(s * s) / 0.06)
+		var k := c.lerp(hi, clampf(1.0 - g * 3.0, 0.0, 1.0) * 0.35 * sin(PI * clampf(t * 1.2, 0.0, 1.0)))
+		k = k.lerp(Color(0.62, 0.5, 0.2), clampf((t - 0.82) * 5.0, 0.0, 1.0) * 0.5)
+		return k.darkened(g * 0.38)
+	var radf := func(t: float, a: float) -> float:
+		var s := sin(a * 5.0)
+		var g := exp(-(s * s) / 0.06)
+		var fade := sin(PI * clampf(t * 1.05, 0.0, 1.0))
+		return 1.0 - g * 0.14 * fade
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 60, colf, radf)
+	# 굵고 각진 꼭지 (다섯 모, 위로 갈수록 가늘고 끝이 휘어요)
+	var stem := Color(0.4, 0.42, 0.2)
+	var b := Vector3(0, 0.58, 0)
+	var p1 := b + Vector3(0.01, 0.1, 0.0)
+	var p2 := p1 + Vector3(0.04, 0.07, 0.02)
+	var p3 := p2 + Vector3(0.07, 0.02, 0.03)
+	MeshKit.tube(st, b, p1, 0.075, 0.06, stem, 5)
+	MeshKit.tube(st, p1, p2, 0.06, 0.05, stem, 5)
+	MeshKit.tube(st, p2, p3, 0.05, 0.04, stem.darkened(0.2), 5)
+	MeshKit.ball(st, p3, Vector3(0.042, 0.04, 0.042), Color(0.55, 0.5, 0.35), 6, 4)
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	for i in 4:
+		var a := i * TAU / 4.0 + r.randf_range(-0.3, 0.3)
+		var at := Vector3(cos(a) * 0.45, 0.05, sin(a) * 0.45)
+		kit_ground_leaf(st, at, a, r.randf_range(0.42, 0.55), Color(0.28, 0.5, 0.22).lerp(Color(0.38, 0.58, 0.26), r.randf()), "heart")
+	kit_vine(st, Vector3(0.4, 0.05, -0.3), 3, 0.28, r, Color(0.3, 0.52, 0.22), 0.36, Color(1.0, 0.82, 0.2), 3)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["pumpkin"] = m
+	return m
+
+# 처마 밑 제비 둥지: 진흙 덩이를 쌓아 올린 사발(바깥은 울퉁불퉁, 안쪽은 어둡게), 삐져나온 지푸라기,
+# 입을 쩍 벌린 아기 제비 셋 (남색 머리, 흰 멱, 노란 입가, 붉은 입속)
+func nest_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("nest"):
+		return prop_mesh_cache["nest"]
+	var st := MeshKit.begin()
+	var ctrl := [
+		[-0.19, 0.0, 0.05, 0.04],
+		[-0.15, 0.0, 0.19, 0.14],
+		[-0.07, 0.0, 0.27, 0.2],
+		[0.02, 0.0, 0.3, 0.22],
+		[0.075, 0.0, 0.29, 0.21],
+		[0.09, 0.0, 0.26, 0.18],
+		[0.07, 0.0, 0.22, 0.15],
+		[-0.06, 0.0, 0.18, 0.12],
+		[-0.1, 0.0, 0.05, 0.04],
+	]
+	var rings := smooth_rings(ctrl, 4, false)
+	var mud := Color(0.5, 0.38, 0.25)
+	var mud_lt := Color(0.66, 0.53, 0.36)
+	var colf := func(t: float, a: float) -> Color:
+		if t > 0.7:
+			return Color(0.2, 0.14, 0.09)   # 안쪽 그늘
+		# 진흙 덩이마다 마른 정도가 달라요 (층층이, 덩이 가장자리는 짙게)
+		var band := floori(t * 9.0)
+		var lump := sin(a * 7.0 + band * 1.7)
+		var k := mud.lerp(mud_lt, clampf(lump * 0.5 + 0.5, 0.0, 1.0) * 0.7)
+		var edge := absf(sin(a * 7.0 + band * 1.7 + 1.2))
+		return k.darkened((1.0 - edge) * 0.2 if edge < 0.3 else 0.0)
+	var radf := func(t: float, a: float) -> float:
+		var band := floori(t * 9.0)
+		var lump := maxf(0.0, sin(a * 7.0 + band * 1.7)) + 0.4 * maxf(0.0, sin(a * 13.0 - band * 2.3))
+		return 1.0 + 0.09 * lump * sin(PI * clampf(t * 1.4, 0.0, 1.0))
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 42, colf, radf)
+	# 삐져나온 지푸라기
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	for i in 11:
+		var a := r.randf() * TAU
+		var y := r.randf_range(-0.1, 0.08)
+		var rad := 0.29 if y > -0.05 else 0.22
+		var p := Vector3(cos(a) * rad * 0.9, y, sin(a) * rad * 0.68)
+		var out := Vector3(cos(a), r.randf_range(-0.6, 0.4), sin(a)).normalized().rotated(Vector3.UP, r.randf_range(-0.8, 0.8))
+		MeshKit.tube(st, p - out * 0.05, p + out * r.randf_range(0.07, 0.14), 0.006, 0.004, Color(0.88, 0.76, 0.45).darkened(r.randf() * 0.2), 3)
+	# 아기 제비 셋: 둥지 위로 고개를 내밀고 입을 벌려 짹짹
+	var navy := Color(0.15, 0.17, 0.3)
+	for i in 3:
+		var x := (i - 1) * 0.13
+		var lean := (i - 1) * 0.18
+		var hc := Vector3(x, 0.12 + (0.015 if i == 1 else 0.0), 0.02)
+		# 목과 머리: 아래가 굵고 위로 둥근 한 덩어리
+		var neck := [
+			[0.0, 0.0, 0.055, 0.05],
+			[0.04, 0.0, 0.06, 0.055],
+			[0.08, 0.0, 0.055, 0.052],
+			[0.11, 0.0, 0.035, 0.034],
+			[0.125, 0.0, 0.008, 0.008],
+		]
+		var nr := smooth_rings(neck, 3, false)
+		var basis := Basis(Vector3(0, 0, 1), -lean) * Basis(Vector3(1, 0, 0), 0.2)
+		var base_p := Vector3(x, 0.06, 0.0)
+		var moved := []
+		for rg in nr:
+			var rga: Array = rg
+			moved.append([base_p + basis * (rga[0] as Vector3), rga[1], rga[2]])
+		var colh := func(t: float, a: float) -> Color:
+			# 앞쪽(+z) 아래는 흰 멱, 나머지는 남색, 정수리에 솜털
+			if t < 0.55 and cos(a) > 0.35:
+				return Color(0.93, 0.9, 0.84)
+			if t > 0.85:
+				return Color(0.5, 0.48, 0.5)
+			return navy.lerp(navy.lightened(0.3), clampf(t, 0.0, 1.0) * 0.4)
+		kit_loft(st, moved, basis * Vector3(0, 0, 1), basis * Vector3(1, 0, 0), 14, colh)
+		# 입: 앞으로 쩍 벌린 노란 부리 (위·아래 두 장) 와 붉은 입속
+		var up := basis * Vector3(0, 1, 0)
+		var fw := basis * Vector3(0, 0, 1)
+		var sd := basis * Vector3(1, 0, 0)
+		# 하늘을 보고 짹짹: 입이 위로 쩍 벌어져요
+		var m0 := base_p + basis * Vector3(0, 0.1, 0.03)
+		var cl := m0 - sd * 0.034
+		var cr := m0 + sd * 0.034
+		var tip_u := m0 + up * 0.055 - fw * 0.025
+		var tip_d := m0 + fw * 0.055 + up * 0.03
+		var yel := Color(1.0, 0.9, 0.35)
+		var red := Color(0.95, 0.35, 0.18)
+		MeshKit.tri(st, cl, cr, tip_u, yel, yel, yel.lightened(0.2))
+		MeshKit.tri(st, cl, cr, tip_d, yel, yel, yel.lightened(0.2))
+		MeshKit.tri(st, cl + fw * 0.004, tip_u + fw * 0.004 - up * 0.004, tip_d - up * 0.003, red, red, red)
+		MeshKit.tri(st, cr + fw * 0.004, tip_d - up * 0.003, tip_u + fw * 0.004 - up * 0.004, red, red, red)
+		for sx in [-1.0, 1.0]:
+			MeshKit.ball(st, m0 + sd * (sx * 0.036), Vector3(0.012, 0.01, 0.012), yel, 6, 4)
+			# 꼭 감은 눈
+			MeshKit.tube(st, m0 + sd * (sx * 0.03) + up * 0.03 - fw * 0.012, m0 + sd * (sx * 0.042) + up * 0.026 - fw * 0.022, 0.004, 0.004, Color(0.03, 0.03, 0.05), 3)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["nest"] = m
+	return m
+
+# 낚시찌: 물 위로 빨강·노랑 띠 찌톱, 물에 반쯤 잠긴 방추형 몸통 (원점이 물 높이 근처)
+func bobber_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("bobber"):
+		return prop_mesh_cache["bobber"]
+	var st := MeshKit.begin()
+	var ctrl := [
+		[-0.14, 0.0, 0.004, 0.004],
+		[-0.11, 0.0, 0.016, 0.016],
+		[-0.06, 0.0, 0.034, 0.034],
+		[-0.01, 0.0, 0.038, 0.038],
+		[0.03, 0.0, 0.024, 0.024],
+		[0.05, 0.0, 0.012, 0.012],
+	]
+	var rings := smooth_rings(ctrl, 4, false)
+	var colf := func(t: float, a: float) -> Color:
+		if t > 0.62:
+			return Color(0.95, 0.35, 0.12)
+		if t > 0.56:
+			return Color(0.98, 0.95, 0.88)
+		return Color(0.22, 0.16, 0.12).lerp(Color(0.42, 0.28, 0.16), t)
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 12, colf)
+	var bands := [Color(0.98, 0.25, 0.15), Color(1.0, 0.88, 0.2), Color(0.98, 0.25, 0.15), Color(0.12, 0.1, 0.1), Color(1.0, 0.88, 0.2), Color(0.98, 0.25, 0.15)]
+	var y := 0.045
+	for i in bands.size():
+		var y1 := y + 0.034
+		MeshKit.tube(st, Vector3(0, y, 0), Vector3(0, y1, 0), 0.015, 0.014, bands[i], 8)
+		y = y1
+	MeshKit.ball(st, Vector3(0, y, 0), Vector3(0.015, 0.012, 0.015), Color(0.98, 0.25, 0.15), 8, 4)
+	MeshKit.tube(st, Vector3(0, -0.2, 0), Vector3(0, -0.13, 0), 0.004, 0.004, Color(0.3, 0.25, 0.2), 4)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["bobber"] = m
+	return m
+
+func add_bobber(parent: Node3D) -> MeshInstance3D:
+	var mi := kit_instance(parent, bobber_mesh())
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mi
+
+# 연잎: 가운데가 살짝 오목하고 가장자리가 물결치며 들린 둥근 잎, 잎자루 자리까지 V자로 갈라진 틈, 방사형 잎맥
+func kit_lotus_pad(st: SurfaceTool, c: Vector3, rad: float, rot: float, col: Color) -> void:
+	var seg := 22
+	var notch := 0.22
+	var rings := 4
+	var light := col.lightened(0.25)
+	var pts := []
+	for j in rings + 1:
+		var rr := rad * float(j) / rings
+		var row := []
+		for i in seg + 1:
+			var a := rot + notch + (TAU - notch * 2.0) * float(i) / seg
+			var lift := 0.015 * pow(float(j) / rings, 2.0) + 0.006 * sin(a * 5.0) * float(j) / rings
+			row.append(c + Vector3(cos(a) * rr, 0.012 + lift, sin(a) * rr))
+		pts.append(row)
+	for j in rings:
+		for i in seg:
+			var vein := 0.6 if i % 2 == 0 else 0.0
+			var k0 := light.lerp(col, float(j) / rings).lerp(light, vein * 0.25)
+			var k1 := light.lerp(col, float(j + 1) / rings).lerp(col.darkened(0.15), 0.3 if j == rings - 1 else 0.0)
+			MeshKit.quad(st, pts[j][i], pts[j + 1][i], pts[j + 1][i + 1], pts[j][i + 1], k0, k1, k1, k0)
+
+# 연꽃: 바깥 꽃잎 여덟 장, 안 꽃잎 여섯 장이 사발처럼 오므리고, 가운데 노란 연밥
+func kit_lotus_flower(st: SurfaceTool, c: Vector3, s: float) -> void:
+	MeshKit.tube(st, c + Vector3(0, -0.1, 0), c, 0.014 * s, 0.014 * s, Color(0.36, 0.55, 0.28), 5)
+	var layers := [[8, 0.2, 0.09, 0.9, Color(0.98, 0.62, 0.76), 0.0], [6, 0.16, 0.08, 1.9, Color(1.0, 0.78, 0.86), 0.4]]
+	for L in layers:
+		var n: int = L[0]
+		for i in n:
+			var a := TAU * i / n + float(L[5])
+			var out := Vector3(cos(a), 0, sin(a))
+			var dir := (out + Vector3.UP * float(L[3])).normalized()
+			var side := Vector3(-sin(a), 0, cos(a))
+			MeshKit.leaf(st, c + out * 0.015 * s, dir, side, float(L[1]) * s, float(L[2]) * s, L[4], -0.18, "oval")
+	MeshKit.tube(st, c, c + Vector3(0, 0.05 * s, 0), 0.03 * s, 0.042 * s, Color(0.85, 0.82, 0.35), 8)
+	MeshKit.ball(st, c + Vector3(0, 0.05 * s, 0), Vector3(0.042, 0.008, 0.042) * s, Color(0.75, 0.8, 0.3), 8, 3)
+	for i in 10:
+		var a := TAU * i / 10.0
+		MeshKit.tube(st, c + Vector3(cos(a) * 0.04, 0.04, sin(a) * 0.04) * s, c + Vector3(cos(a) * 0.06, 0.075, sin(a) * 0.06) * s, 0.004 * s, 0.003 * s, Color(1.0, 0.88, 0.35), 3)
+
+# 갈대 한 포기: 가는 잎 서너 장이 휘어지고, 가는 대 끝에 엷은 갈색 이삭
+func kit_reed(st: SurfaceTool, p: Vector3, hgt: float, r: RandomNumberGenerator) -> void:
+	var green := Color(0.42, 0.6, 0.28).lerp(Color(0.55, 0.62, 0.3), r.randf())
+	for k in 4:
+		var a := r.randf() * TAU
+		var dir := Vector3(cos(a) * 0.35, 1.0, sin(a) * 0.35)
+		MeshKit.leaf(st, p, dir, Vector3(-sin(a), 0, cos(a)), hgt * r.randf_range(0.55, 0.8), 0.045, green, 0.35, "long")
+	var lean := Vector3(r.randf_range(-0.12, 0.12), 1.0, r.randf_range(-0.12, 0.12)).normalized()
+	var top := p + lean * hgt
+	MeshKit.tube(st, p, top, 0.012, 0.007, green.darkened(0.1), 4)
+	var plume := Color(0.78, 0.66, 0.5)
+	for k in 6:
+		var a := TAU * k / 6.0 + r.randf() * 0.5
+		var dir := (lean * 0.3 + Vector3(cos(a), -0.35, sin(a))).normalized()
+		MeshKit.leaf(st, top - lean * 0.02 * k, dir, Vector3(-sin(a), 0, cos(a)), 0.2, 0.05, plume.lightened(r.randf() * 0.15), 0.4, "long")
+
+# 부들 한 포기: 길고 납작한 띠 잎, 곧은 대 끝에 고동색 소시지 같은 이삭과 가는 꽁지
+func kit_cattail(st: SurfaceTool, p: Vector3, hgt: float, r: RandomNumberGenerator) -> void:
+	var green := Color(0.38, 0.56, 0.26).lerp(Color(0.48, 0.62, 0.3), r.randf())
+	for k in 3:
+		var a := r.randf() * TAU
+		MeshKit.leaf(st, p, Vector3(cos(a) * 0.2, 1.0, sin(a) * 0.2), Vector3(-sin(a), 0, cos(a)), hgt * r.randf_range(0.8, 1.05), 0.06, green, 0.22, "long")
+	var lean := Vector3(r.randf_range(-0.08, 0.08), 1.0, r.randf_range(-0.08, 0.08)).normalized()
+	var h0 := p + lean * hgt * 0.72
+	var h1 := p + lean * hgt * 0.92
+	MeshKit.tube(st, p, h0, 0.012, 0.011, green.darkened(0.1), 4)
+	var brown := Color(0.45, 0.26, 0.13)
+	MeshKit.tube(st, h0, h1, 0.042, 0.042, brown, 8, brown.lightened(0.08))
+	MeshKit.ball(st, h0, Vector3(0.042, 0.02, 0.042), brown.darkened(0.1), 8, 3)
+	MeshKit.ball(st, h1, Vector3(0.042, 0.02, 0.042), brown, 8, 3)
+	MeshKit.tube(st, h1, p + lean * hgt * 1.06, 0.007, 0.003, Color(0.6, 0.5, 0.3), 3)
+
 # 구렁이: 등뼈 점들을 따라 단면 고리를 이어 한 덩어리 몸으로. 납작하고 넓적한 머리, 가는 목, 통통한 몸통,
 # 끝으로 가늘어지는 꼬리. 등은 누런 올리브색에 검은 가로띠, 배는 크림빛 비늘판. 눈과 날름거리는 혀
 const SNAKE_RINGS := 30

@@ -2613,8 +2613,7 @@ func start_pool_fishing() -> void:
 			pool_fish[i][1] = k
 	var bob := Node3D.new()
 	world_node(bob)
-	add_ball(bob, Color(0.9, 0.2, 0.2), 0.07, Vector3(0, 0.05, 0))
-	add_ball(bob, Color(1, 1, 1), 0.065, Vector3(0, -0.01, 0))
+	add_bobber(bob).scale = Vector3.ONE * 1.3
 	w["bobber"] = bob
 	w["bob_at"] = c + Vector3(0.2, 0.04, 0.4)
 	w["fight_c"] = c + Vector3(0, -0.05, 0)
