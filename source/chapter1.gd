@@ -25,7 +25,7 @@ func chapter_state() -> Dictionary:
 		"mischief": mischief, "mischief_done": mischief_done, "laundry_found": laundry_found,
 		"hide_state": hide_state, "hiders_found": hiders_found, "axe_done": axe_done, "axe_lied": axe_lied,
 		"helped_nolbu": helped_nolbu, "ending_id": ending_id, "treasure_pos": treasure_pos,
-		"things_vis": vis, "jobs": job_counts,
+		"things_vis": vis, "jobs": job_counts, "park_dug": park_dug,
 	}
 
 func restore_chapter_state(d: Dictionary) -> void:
@@ -62,6 +62,7 @@ func restore_chapter_state(d: Dictionary) -> void:
 	if mischief.get("ong", 0) == 2:
 		for c in ong_cracks:
 			(c as Node3D).visible = false
+	park_dug = d.get("park_dug", false)
 	update_ditch_spot()
 	var tp: Array = d.get("treasure_pos", [])
 	treasure_pos = []
@@ -144,10 +145,31 @@ func make_pumpkin(pos: Vector3, s: float, r: RandomNumberGenerator) -> void:
 func make_paddy(center: Vector3, w: float, d: float) -> void:
 	# 모서리가 둥근 흙 논두렁 (풀이 자란 둑, 동쪽 물꼬 자리는 끊김)
 	kit_instance(self, paddy_bank_mesh(w / 2.0, d / 2.0), center)
-	var mud := add_mbox(self, make_color(Color(0.42, 0.34, 0.24)), Vector3(w - 0.3, 0.04, d - 0.3), center + Vector3(0, 0.02, 0))
+	var mud := add_mbox(self, make_color(Color(0.62, 0.52, 0.38)), Vector3(w - 0.3, 0.04, d - 0.3), center + Vector3(0, 0.02, 0))
 	mud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	paddy_mud = mud
+	# 물이 끊겨 쩍쩍 갈라진 논바닥
+	var cst := MeshKit.begin()
+	var cr := RandomNumberGenerator.new()
+	cr.seed = 9
+	for k in 26:
+		var p := Vector3(cr.randf_range(-w / 2.0 + 0.3, w / 2.0 - 0.3), 0.043, cr.randf_range(-d / 2.0 + 0.3, d / 2.0 - 0.3))
+		var ang := cr.randf() * TAU
+		for q in 4:
+			ang += cr.randf_range(-0.9, 0.9)
+			var p2 := p + Vector3(cos(ang), 0, sin(ang)) * cr.randf_range(0.25, 0.5)
+			p2.x = clampf(p2.x, -w / 2.0 + 0.2, w / 2.0 - 0.2)
+			p2.z = clampf(p2.z, -d / 2.0 + 0.2, d / 2.0 - 0.2)
+			var sd := (p2 - p).normalized().cross(Vector3.UP) * 0.012
+			var cc := Color(0.36, 0.28, 0.19)
+			MeshKit.quad(cst, p - sd, p + sd, p2 + sd * 0.5, p2 - sd * 0.5, cc, cc, cc, cc)
+			p = p2
+	paddy_cracks = kit_instance(self, MeshKit.finish(cst), center)
+	paddy_cracks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var wtr := add_mbox(self, water_material(2, Vector4(center.x, center.z, w / 2.0 - 0.2, d / 2.0 - 0.2), Color(0.36, 0.44, 0.36), Color(0.52, 0.6, 0.48), Vector2.ZERO, 0.25), Vector3(w - 0.3, 0.02, d - 0.3), center + Vector3(0, 0.08, 0))
 	wtr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	paddy_water = wtr
+	paddy_area = Vector4(center.x, center.z, w / 2.0 - 0.15, d / 2.0 - 0.15)
 	# 줄 맞춰 심은 푸른 벼 포기 (잎 한 장 한 장 입체, 모양 세 가지를 멀티메시로 가볍게)
 	var r := RandomNumberGenerator.new()
 	r.seed = 404
@@ -1035,11 +1057,25 @@ func scene_setup(scene: String) -> void:
 			pile.position = dig + Vector3(1.05, 0.0, -1.15)
 			pile.scale = Vector3(0.2, 0.2, 0.2)
 			w["pile"] = pile
-			# 물은 동쪽 끝에서 물꼬 쪽으로 차 들어와요
-			w["channel"] = world_node(ditch_water_node(trench) as Node3D)
-			(w["channel"] as Node3D).visible = false
 			w["dig"] = dig
 			w["pd"] = pd
+		"lift":
+			var piv := yongdure.global_position
+			# 통 손잡이 옆(남동쪽)에 서고, 카메라는 남서쪽 위에서 통·둠벙·도랑을 함께 봐요
+			var stand := piv + Vector3(0.3, 0, 1.1)
+			stand.y = 0.0
+			world_game_begin(stand, Vector3(piv.x + 0.1, 0, piv.z), piv + Vector3(-2.3, 3.1, 4.4), piv + Vector3(-0.55, -0.4, -0.25))
+			if npcs.has("park"):
+				var dc := dumbeong_center()
+				world_move(npcs["park"], dc + Vector3(1.5, 0, -0.6), dc)
+			world_hide(ditch_open_water)
+			var cont := Node3D.new()
+			world_node(cont)
+			cont.global_position = Vector3(-34.5, 0, -3) + Vector3(3.0, 0, DITCH_GAP_Z)
+			var lw := ditch_water_node(cont)
+			lw.visible = false
+			w["lift_water"] = lw
+			w["front"] = 0.0
 		"snake":
 			var nest := Vector3(-15.08, 2.0, 0.2)
 			var stand := Vector3(-12.5, 0, 1.3)
@@ -2261,6 +2297,12 @@ func talk_villager(id: String) -> void:
 	var state: int = mischief.get(id, 0)
 	if state == 2:
 		say([[who, tr("네 덕에 한시름 놓았다. 고맙다!")]], Callable())
+	elif id == "park" and park_dug:
+		say([[who, tr("도랑은 다 팠으니 이제 용두레로 물만 퍼 올리면 돼!")]], start_park_lift)
+	elif id == "park":
+		var cfg1: Dictionary = (v["cfg"] as Dictionary).duplicate()
+		cfg1["title"] = tr("[%d/%d] %s") % [1, 2, cfg1["title"]]
+		say(v["ask"], func(): start_game(v["game"], cfg1, villager_game_done.bind(id)))
 	elif v.has("game"):
 		say(v["ask"], func(): start_game(v["game"], v["cfg"], villager_game_done.bind(id)))
 	elif state == 0:
@@ -2284,6 +2326,15 @@ func villager_game_done(ok: bool, _good: bool, id: String) -> void:
 		# 진흙을 발라 금이 사라졌어요
 		for c in ong_cracks:
 			(c as Node3D).visible = false
+	if ok and id == "park":
+		# 1단계 도랑 파기 성공 → 2단계 용두레
+		park_dug = true
+		update_ditch_spot()
+		start_park_lift()
+		mg_hold = 2.4
+		sfx("good")
+		round_banner(tr("%d단계 성공!") % 1, tr("도랑을 다 팠어요! 그런데 둠벙 물이 낮아서 안 넘어와요.\n용두레로 물을 퍼 올려요"), mg_hold)
+		return
 	if ok:
 		finish_mischief(id)
 		update_ditch_spot()
@@ -3717,7 +3768,20 @@ func ditch_water_node(parent: Node3D) -> MeshInstance3D:
 	parent.add_child(ch)
 	return ch
 
-# 물꼬 자리의 흙더미(놀부가 막아 둔 것)와 다 판 도랑. 박 첨지 일을 끝냈으면 도랑으로 물이 흘러요
+# 물꼬 자리의 흙더미(놀부가 막아 둔 것)와 다 판 도랑. 도랑을 파면 흙더미가 없어지고,
+# 용두레로 물을 퍼 올리면 도랑과 논에 물이 차요
+var ditch_open_water: MeshInstance3D = null
+var park_dug := false          # 1단계(도랑 파기)를 끝냈는지
+var paddy_water: MeshInstance3D = null
+var paddy_mud: MeshInstance3D = null
+var paddy_cracks: MeshInstance3D = null
+var paddy_area := Vector4.ZERO
+var yongdure: Node3D = null    # 둠벙 가의 용두레 (흔들리는 통은 meta "trough")
+const DUMBEONG_R := Vector2(0.95, 0.78)
+
+func dumbeong_center() -> Vector3:
+	return Vector3(-34.5, 0, -3) + Vector3(3.0 + DITCH_LEN + DUMBEONG_R.x - 0.05, 0, DITCH_GAP_Z)
+
 func make_ditch_spot(pd: Vector3, hx: float) -> void:
 	var gap := pd + Vector3(hx, 0, DITCH_GAP_Z)
 	ditch_plug = Node3D.new()
@@ -3729,18 +3793,285 @@ func make_ditch_spot(pd: Vector3, hx: float) -> void:
 	add_child(ditch_open)
 	ditch_open.position = gap
 	kit_instance(ditch_open, ditch_trench_mesh(1.0))
-	var wt := ditch_water_node(ditch_open)
-	wt.position = Vector3(DITCH_LEN * 0.5 - 0.15, 0.04, 0)
-	wt.scale = Vector3(DITCH_LEN + 0.3, 1, 1)
-	(wt.material_override as ShaderMaterial).set_shader_parameter("area", Vector4(gap.x + wt.position.x, gap.z, (DITCH_LEN + 0.3) / 2.0, 0.17))
+	ditch_open_water = ditch_water_node(ditch_open)
+	ditch_open_water.position = Vector3(DITCH_LEN * 0.5 - 0.15, 0.04, 0)
+	ditch_open_water.scale = Vector3(DITCH_LEN + 0.3, 1, 1)
+	(ditch_open_water.material_override as ShaderMaterial).set_shader_parameter("area", Vector4(gap.x + ditch_open_water.position.x, gap.z, (DITCH_LEN + 0.3) / 2.0, 0.17))
+	make_botdorang()
 	update_ditch_spot()
 
 func update_ditch_spot() -> void:
 	if ditch_plug == null:
 		return
 	var done: bool = mischief.get("park", 0) == 2
-	ditch_plug.visible = not done
-	ditch_open.visible = done
+	var dug: bool = done or park_dug
+	ditch_plug.visible = not dug
+	ditch_open.visible = dug
+	ditch_open_water.visible = done
+	if paddy_water != null:
+		paddy_water.visible = done
+		paddy_cracks.visible = not done
+		(paddy_mud.material_override as StandardMaterial3D).albedo_color = Color(0.42, 0.34, 0.24) if done else Color(0.62, 0.52, 0.38)
+	if yongdure != null:
+		(yongdure.get_meta("trough") as Node3D).rotation.z = 0.0
+
+# 논물이 물꼬 쪽(동쪽)에서부터 번져 들어와 논 전체에 차요
+func paddy_fill_anim() -> void:
+	if paddy_water == null:
+		return
+	paddy_water.visible = true
+	paddy_cracks.visible = false
+	var full := paddy_water.scale
+	var east := paddy_area.x + paddy_area.z
+	var mud_mat := paddy_mud.material_override as StandardMaterial3D
+	var tw := create_tween()
+	tw.tween_method(func(u: float):
+		var hw := paddy_area.z * maxf(u, 0.02)
+		paddy_water.scale = Vector3(maxf(u, 0.02), 1, 1) * full
+		paddy_water.position.x = east - hw
+		(paddy_water.material_override as ShaderMaterial).set_shader_parameter("area", Vector4(east - hw, paddy_area.y, hw, paddy_area.w))
+		mud_mat.albedo_color = Color(0.62, 0.52, 0.38).lerp(Color(0.42, 0.34, 0.24), u), 0.0, 1.0, 2.6).set_trans(Tween.TRANS_SINE)
+
+# 개울에서 둠벙까지 물을 끌어오는 봇도랑: 개울가의 돌 보, 흙 둑 사이로 흐르는 좁은 물길, 둠벙(작은 웅덩이)과 용두레
+func make_botdorang() -> void:
+	var dc := dumbeong_center()
+	var top_z := creek_z(dc.x) + creek_half(dc.x) - 0.35
+	var path := []
+	var z := top_z
+	var end_z := dc.z - DUMBEONG_R.y + 0.2
+	while z < end_z:
+		path.append(Vector3(dc.x + 0.28 * sin((z - top_z) * 0.45), 0, z))
+		z += 0.35
+	path.append(Vector3(dc.x, 0, end_z))
+	var st := MeshKit.begin()
+	kit_channel(st, path, 0.85)
+	# 둠벙 둘레의 흙 둑과 풀, 돌 몇 개
+	var dry := Color(0.5, 0.4, 0.27)
+	var grass := Color(0.42, 0.56, 0.25)
+	var n := 40
+	var prof := 6
+	var rows := []
+	for k in n + 1:
+		var a := TAU * k / n
+		var row := []
+		for q in prof + 1:
+			var t := float(q) / prof
+			var rr := 1.0 + 0.32 * t
+			var h := 0.14 * sin(t * PI) * (1.0 + 0.15 * sin(a * 5.0))
+			row.append(dc + Vector3(cos(a) * DUMBEONG_R.x * rr, h + 0.005, sin(a) * DUMBEONG_R.y * rr))
+		rows.append(row)
+	for k in n:
+		var a := TAU * k / n
+		# 봇도랑이 들어오는 북쪽과 도랑으로 나가는 서쪽은 둑을 터요
+		if absf(wrapf(a - (-PI / 2.0), -PI, PI)) < 0.32 or absf(wrapf(a - PI, -PI, PI)) < 0.3:
+			continue
+		for q in prof:
+			var t := float(q) / prof
+			var c0 := dry.darkened(0.25 * (1.0 - t)).lerp(grass, clampf((t - 0.45) * 2.5, 0.0, 1.0))
+			var c1 := dry.darkened(0.25 * (1.0 - t - 1.0 / prof)).lerp(grass, clampf((t + 1.0 / prof - 0.45) * 2.5, 0.0, 1.0))
+			MeshKit.quad(st, rows[k][q], rows[k][q + 1], rows[k + 1][q + 1], rows[k + 1][q], c0, c1, c1, c0)
+	# 둠벙 바닥 (젖은 흙)
+	var bed := []
+	for k in n + 1:
+		var a := TAU * k / n
+		bed.append(dc + Vector3(cos(a) * DUMBEONG_R.x * 1.02, 0.012, sin(a) * DUMBEONG_R.y * 1.02))
+	MeshKit.fan(st, dc + Vector3(0, 0.008, 0), bed, Color(0.22, 0.17, 0.12), Color(0.3, 0.23, 0.15))
+	var r := RandomNumberGenerator.new()
+	r.seed = 72
+	for k in 7:
+		var a := r.randf_range(0.3, 2.6)
+		var p := dc + Vector3(cos(a) * DUMBEONG_R.x * 1.25, 0.05, sin(a) * DUMBEONG_R.y * 1.25)
+		MeshKit.ball(st, p, Vector3(0.12, 0.07, 0.1) * r.randf_range(0.7, 1.3), Color(0.55, 0.54, 0.5), 6, 4, Basis.from_euler(Vector3(0, r.randf() * TAU, 0)))
+	var ground := kit_instance(self, MeshKit.finish(st))
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# 봇도랑 물 (개울 쪽에서 둠벙 쪽으로 흘러요) 과 둠벙 물
+	var wm := water_material(0, Vector4.ZERO, Color(0.2, 0.38, 0.42), Color(0.42, 0.62, 0.6), Vector2(0.0, -0.12), 0.4)
+	var ws := SurfaceTool.new()
+	ws.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in path.size() - 1:
+		var a: Vector3 = path[i]
+		var b: Vector3 = path[i + 1]
+		var side := (b - a).normalized().cross(Vector3.UP).normalized()
+		var side2 := side
+		if i + 2 < path.size():
+			side2 = ((path[i + 2] as Vector3) - a).normalized().cross(Vector3.UP).normalized()
+		var hw := 0.2
+		var q := [[a - side * hw, Vector2(0, 0)], [a + side * hw, Vector2(0, 1)], [b - side2 * hw, Vector2(1, 0)], [b + side2 * hw, Vector2(1, 1)]]
+		for k in [0, 2, 1, 1, 2, 3]:
+			ws.set_normal(Vector3.UP)
+			ws.set_uv(q[k][1])
+			ws.add_vertex((q[k][0] as Vector3) + Vector3(0, 0.045, 0))
+	var wmi := MeshInstance3D.new()
+	wmi.mesh = ws.commit()
+	wmi.material_override = wm
+	wmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(wmi)
+	flat_ellipse(dc + Vector3(0, 0.0, 0), DUMBEONG_R.x * 1.04, DUMBEONG_R.y * 1.04, 0.05, water_material(1, Vector4(dc.x, dc.z, DUMBEONG_R.x * 1.04, DUMBEONG_R.y * 1.04), Color(0.14, 0.3, 0.34), Color(0.38, 0.58, 0.56)))
+	# 개울가의 돌 보: 물길 어귀에서 개울 안쪽으로 비스듬히 돌을 쌓아 물을 봇도랑으로 돌려요
+	var stones := []
+	var mouth := Vector3(dc.x, 0, creek_z(dc.x))
+	for k in 9:
+		var t := float(k) / 8.0
+		var p := mouth + Vector3(0.2 + t * 2.2, 0.05, 0.9 - t * 1.6)
+		var big := r.randf_range(0.4, 0.6)
+		stones.append([p, Vector3(big, big * 0.55, big * 0.8), stone_color(r), Vector3(r.randf_range(-10, 10), r.randf_range(0, 360), r.randf_range(-10, 10))])
+	add_blobs(self, stones, stone_blob_mat)
+	make_yongdure()
+
+# 흙 둑 사이로 판 좁은 물길 (path 를 따라, 둑 높이 bank)
+func kit_channel(st: SurfaceTool, path: Array, bank: float) -> void:
+	var wet := Color(0.26, 0.19, 0.13)
+	var cut := Color(0.4, 0.3, 0.2)
+	var dry := Color(0.52, 0.41, 0.28)
+	var grass := Color(0.42, 0.56, 0.25)
+	var zs := [-0.6, -0.44, -0.32, -0.25, -0.18, -0.1, 0.0, 0.1, 0.18, 0.25, 0.32, 0.44, 0.6]
+	var grid := []
+	var cols := []
+	for i in path.size():
+		var p: Vector3 = path[i]
+		var t := ((path[mini(i + 1, path.size() - 1)] as Vector3) - (path[maxi(i - 1, 0)] as Vector3)).normalized()
+		var side := t.cross(Vector3.UP).normalized()
+		var row := []
+		var crow := []
+		for z in zs:
+			var az := absf(float(z))
+			var y := 0.0
+			var col := dry
+			if az <= 0.18:
+				y = 0.012 + 0.015 * (az / 0.18)
+				col = wet
+			elif az <= 0.25:
+				var k := (az - 0.18) / 0.07
+				y = 0.027 + 0.13 * bank * k
+				col = cut.lerp(dry, k * 0.4)
+			else:
+				var k2 := (az - 0.25) / 0.35
+				y = 0.16 * bank * cos(k2 * PI * 0.5) * (1.0 + 0.1 * sin(i * 1.7 + float(z) * 9.0))
+				col = dry.lerp(grass, clampf(0.9 - k2 * 0.4 + 0.3 * sin(i * 2.3 + float(z) * 5.0), 0.0, 1.0) * (1.0 if az < 0.5 else 0.6))
+			row.append(p + side * float(z) + Vector3(0, y + 0.004, 0))
+			crow.append(col)
+		grid.append(row)
+		cols.append(crow)
+	for i in path.size() - 1:
+		for k in zs.size() - 1:
+			MeshKit.quad(st, grid[i][k], grid[i][k + 1], grid[i + 1][k + 1], grid[i + 1][k], cols[i][k], cols[i][k + 1], cols[i + 1][k + 1], cols[i + 1][k])
+	var r := RandomNumberGenerator.new()
+	r.seed = 19
+	for i in range(1, path.size() - 1, 2):
+		var p: Vector3 = path[i]
+		var t := ((path[i + 1] as Vector3) - (path[i - 1] as Vector3)).normalized()
+		var side := t.cross(Vector3.UP).normalized()
+		for sgn in [-1.0, 1.0]:
+			var b: Vector3 = p + side * sgn * r.randf_range(0.3, 0.45) + Vector3(0, 0.12 * bank, 0)
+			for q in 3:
+				var la := r.randf() * TAU
+				MeshKit.leaf(st, b, Vector3(cos(la) * 0.45, 1.0, sin(la) * 0.45), Vector3(-sin(la), 0, cos(la)), r.randf_range(0.12, 0.22), 0.018, grass.lerp(Color(0.55, 0.62, 0.3), r.randf()), 0.3, "long")
+
+# 용두레: 둠벙 가에 세운 세 다리 나무 걸대에 길쭉한 나무 통을 매달아, 둠벙 물을 떠서 도랑으로 넘겨요.
+# 통은 가운데를 축으로 흔들려요 (rotation.z: + 면 동쪽 끝이 물에 잠기고, - 면 서쪽 끝으로 물이 쏟아져요)
+const TROUGH_DIP := 0.62
+const TROUGH_POUR := -0.5
+func make_yongdure() -> void:
+	var dc := dumbeong_center()
+	yongdure = Node3D.new()
+	add_child(yongdure)
+	var piv := dc + Vector3(-0.55, 0.55, 0)
+	yongdure.position = piv
+	var st := MeshKit.begin()
+	var wood := Color(0.5, 0.36, 0.22)
+	var apex := Vector3(0, 1.45, 0)
+	for k in 3:
+		var a := TAU * k / 3.0 + 0.5
+		var foot := Vector3(cos(a) * 0.85, -0.55, sin(a) * 0.75)
+		MeshKit.tube(st, foot, apex + Vector3(cos(a) * 0.04, 0.12, sin(a) * 0.04), 0.035, 0.028, wood.lerp(wood.lightened(0.15), k * 0.4), 7)
+	# 걸대 꼭대기를 묶은 새끼줄과 통을 매단 줄
+	for k in 4:
+		MeshKit.tube(st, apex + Vector3(-0.05, 0.02 * k - 0.02, -0.05), apex + Vector3(0.05, 0.02 * k - 0.02, 0.05), 0.04, 0.04, Color(0.7, 0.56, 0.32), 6)
+	kit_instance(yongdure, MeshKit.finish(st))
+	var trough := Node3D.new()
+	yongdure.add_child(trough)
+	kit_instance(trough, trough_mesh())
+	# 통 속 물 (퍼 담은 만큼 차올라요)
+	var wst := MeshKit.begin()
+	var wc := Color(0.3, 0.5, 0.55)
+	var pts := []
+	for i in 21:
+		var a := TAU * i / 20.0
+		pts.append(Vector3(0.36 + cos(a) * 0.3, 0.0, sin(a) * 0.1))
+	MeshKit.fan(wst, Vector3(0.36, 0.0, 0), pts, wc.lightened(0.1), wc)
+	var water := kit_instance(trough, MeshKit.finish(wst))
+	water.position = Vector3(0, -0.05, 0)
+	water.visible = false
+	trough.set_meta("water", water)
+	# 줄: 걸대 꼭대기에서 통 가운데로 (통이 기울어도 줄은 곧게 보이게 걸대 쪽에 붙여요)
+	var rope := MeshInstance3D.new()
+	var rm := CylinderMesh.new()
+	rm.top_radius = 0.012
+	rm.bottom_radius = 0.012
+	rm.height = 1.3
+	rope.mesh = rm
+	rope.material_override = make_color(Color(0.7, 0.56, 0.32))
+	rope.position = Vector3(0, 0.75, 0)
+	yongdure.add_child(rope)
+	yongdure.set_meta("trough", trough)
+
+# 용두레 통: 통나무를 길게 파낸 배 모양 (x -0.85 ~ 0.85), 동쪽 끝은 넓은 바가지, 서쪽 끝은 좁은 물 나가는 부리, 손잡이 하나
+func trough_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("trough"):
+		return prop_mesh_cache["trough"]
+	var st := MeshKit.begin()
+	var wood := Color(0.58, 0.42, 0.26)
+	var inner := Color(0.42, 0.3, 0.18)
+	var nx := 18
+	var na := 10
+	var outer := []
+	var inn := []
+	for i in nx + 1:
+		var t := float(i) / nx
+		var x := lerpf(-0.85, 0.85, t)
+		# 동쪽(+x)은 넓고 깊은 바가지, 서쪽은 좁은 부리
+		var wdt := lerpf(0.06, 0.17, smoothstep(0.0, 0.7, t)) * (1.0 - 0.6 * pow(maxf(0.0, t - 0.9) / 0.1, 2.0))
+		var dep := lerpf(0.05, 0.14, smoothstep(0.0, 0.6, t)) * (1.0 - 0.7 * pow(maxf(0.0, t - 0.9) / 0.1, 2.0))
+		var row := []
+		var irow := []
+		for k in na + 1:
+			var a := PI * k / na
+			row.append(Vector3(x, -sin(a) * dep, cos(a) * wdt))
+			irow.append(Vector3(x, -sin(a) * dep * 0.8 + 0.008, cos(a) * wdt * 0.82))
+		outer.append(row)
+		inn.append(irow)
+	for i in nx:
+		for k in na:
+			var g := 0.06 * sin(i * 1.3 + k)
+			MeshKit.quad(st, outer[i][k], outer[i + 1][k], outer[i + 1][k + 1], outer[i][k + 1], wood.lightened(g), wood.lightened(g), wood.lightened(g), wood.lightened(g))
+			MeshKit.quad(st, inn[i][k], inn[i][k + 1], inn[i + 1][k + 1], inn[i + 1][k], inner, inner, inner, inner)
+		# 위 가장자리 (두께)
+		for k in [0, na]:
+			MeshKit.quad(st, outer[i][k], inn[i][k], inn[i + 1][k], outer[i + 1][k], wood.lightened(0.1), wood.lightened(0.1), wood.lightened(0.1), wood.lightened(0.1))
+	# 동쪽 끝은 막혀 있어요
+	MeshKit.fan(st, Vector3(0.85, -0.02, 0), outer[nx], wood.darkened(0.1), wood.darkened(0.1))
+	# 손잡이: 통 가운데에서 남쪽으로 비스듬히 솟은 막대
+	MeshKit.tube(st, Vector3(0.15, 0.0, 0.1), Vector3(0.3, 0.35, 0.55), 0.022, 0.02, Color(0.62, 0.46, 0.28), 6)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["trough"] = m
+	return m
+
+# 2단계: 용두레로 둠벙 물 퍼 올리기
+func start_park_lift() -> void:
+	var cfg := {"world": true, "art": "world", "scene": "lift", "goal": 6, "unit": tr("물"),
+		"title": tr("[%d/%d] %s") % [2, 2, tr("용두레로 둠벙 물을 퍼 올려요!\n누르고 있다가 초록 칸에서 떼요")]}
+	start_game("lift", cfg, park_lift_done)
+
+func park_lift_done(ok: bool, _good: bool) -> void:
+	var v: Dictionary = villagers["park"]
+	if ok:
+		finish_mischief("park")
+		update_ditch_spot()
+		ditch_open_water.visible = true
+		paddy_water.visible = false
+		paddy_fill_anim()
+	else:
+		say([[v["name"], tr("에구, 통이 휘청했구나. 도랑은 다 팠으니 물만 다시 퍼 보자.")]], Callable())
 
 # 삽질 한 번마다 흙덩이 하나가 포물선을 그리며 흙더미로 날아가요
 func ditch_toss() -> void:
@@ -3763,3 +4094,127 @@ func ditch_toss() -> void:
 	tw.tween_callback(func():
 		if is_instance_valid(clod):
 			clod.visible = false)
+
+# ---------- 용두레 놀이: 누르고 있으면 통이 둠벙에 잠겨 물이 차고, 초록 칸에서 떼면 도랑으로 철썩 ----------
+func lift_new_scoop() -> void:
+	var wide := maxf(0.13, 0.26 - mg_count * 0.022)
+	var mid := rng.randf_range(0.55, 0.8)
+	cg["z0"] = mid - wide / 2.0
+	cg["z1"] = minf(0.95, mid + wide / 2.0)
+	cg["rate"] = rng.randf_range(0.55, 0.9) * (1.0 + mg_count * 0.06)
+	cg["fill"] = 0.0
+	cg["phase"] = "ready"
+
+func update_lift(delta: float) -> void:
+	if not cg.has("phase"):
+		lift_new_scoop()
+		cg["ang"] = 0.0
+	var phase: String = cg["phase"]
+	var target := 0.0
+	if float(cg["t"]) >= 0.0:
+		match phase:
+			"dip":
+				var rate: float = cg["rate"]
+				# 반쯤 퍼 올린 뒤로는 둠벙 물이 출렁여 차오르는 빠르기가 들쭉날쭉해요
+				if mg_count >= 3:
+					if not cg.get("wobble_said", false):
+						cg["wobble_said"] = true
+						cg_say(tr("둠벙 물이 출렁여요! 차오르는 빠르기가 들쭉날쭉"), Color(0.75, 0.92, 1.0))
+					rate *= 1.0 + 0.6 * sin(float(cg["t"]) * 5.5)
+				cg["fill"] = float(cg["fill"]) + delta * rate
+				target = TROUGH_DIP
+				if float(cg["fill"]) > 1.08:
+					cg_lose(tr("너무 오래 담가서 통이 휘청!"))
+					burst3d(lift_tip(true), Color(0.6, 0.8, 0.92), 14)
+					cg["phase"] = "pour"
+					cg["pour_t"] = 0.0
+					cg["poured"] = 0.0
+			"pour":
+				target = TROUGH_POUR
+				cg["pour_t"] = float(cg["pour_t"]) + delta
+				if float(cg["pour_t"]) > 0.28 and not cg.get("splashed", false):
+					cg["splashed"] = true
+					if float(cg["poured"]) > 0.0:
+						burst3d(lift_tip(false), Color(0.55, 0.78, 0.92), int(6 + float(cg["poured"]) * 12))
+						sfx("pop", 0.7)
+				if float(cg["pour_t"]) > 0.85:
+					cg["splashed"] = false
+					lift_new_scoop()
+	cg["ang"] = lerpf(float(cg["ang"]), target, minf(1.0, delta * (7.0 if phase == "pour" else 4.0)))
+	lift_visual(delta)
+
+func lift_tip(east: bool) -> Vector3:
+	var tr3: Node3D = yongdure.get_meta("trough")
+	return tr3.global_transform * Vector3(0.8 if east else -0.85, 0.0, 0.0)
+
+func lift_visual(delta: float) -> void:
+	var trough: Node3D = yongdure.get_meta("trough")
+	trough.rotation.z = float(cg.get("ang", 0.0))
+	w["lift_k"] = clampf(float(cg.get("ang", 0.0)) / TROUGH_DIP, 0.0, 1.0)
+	var water: MeshInstance3D = trough.get_meta("water")
+	var fill: float = cg.get("fill", 0.0)
+	var phase: String = cg.get("phase", "ready")
+	if phase == "pour":
+		fill = float(cg.get("poured", 0.0)) * clampf(1.0 - float(cg.get("pour_t", 0.0)) / 0.6, 0.0, 1.0)
+	water.visible = fill > 0.02
+	water.scale = Vector3(1.0, 1.0, clampf(fill, 0.2, 1.0))
+	water.position = Vector3(0, -0.12 + 0.1 * clampf(fill, 0.0, 1.0), 0)
+	# 도랑 물: 동쪽 끝(용두레 아래)에서 물꼬 쪽으로 차츰 차 들어와요
+	var goal := float(mg_cfg.get("goal", 6))
+	w["front"] = lerpf(float(w.get("front", 0.0)), clampf(float(mg_count) / goal, 0.0, 1.0), minf(1.0, delta * 2.0))
+	var lw: MeshInstance3D = w["lift_water"]
+	var fr: float = w["front"]
+	lw.visible = fr > 0.01
+	var len := maxf(0.05, fr * (DITCH_LEN + 0.3))
+	lw.position = Vector3(DITCH_LEN + 0.1 - len / 2.0, 0.04, 0)
+	lw.scale = Vector3(len, 1, 1)
+	var wc := lw.global_position
+	(lw.material_override as ShaderMaterial).set_shader_parameter("area", Vector4(wc.x, wc.z, len / 2.0, 0.17))
+
+func lift_press() -> void:
+	if cg.get("phase", "") == "ready":
+		cg["phase"] = "dip"
+		cg["fill"] = 0.0
+		sfx("tick", 0.8)
+
+func lift_release() -> void:
+	if cg.get("phase", "") != "dip":
+		return
+	var f: float = cg["fill"]
+	var z0: float = cg["z0"]
+	var z1: float = cg["z1"]
+	if f >= z0 and f <= z1:
+		mg_count += 1
+		cg_combo_up()
+		sfx("good")
+		shake(5)
+		cg_judge(tr("철썩! 한 통 가득!"), Color(0.7, 0.95, 1.0), true)
+	elif f < z0:
+		cg_combo_break()
+		cg_judge(tr("찔끔! 조금 더 오래 담가요"), Color(1, 0.9, 0.7), false)
+	else:
+		cg_combo_break()
+		cg_judge(tr("넘쳐서 반쯤 쏟았어요"), Color(1, 0.8, 0.6), false)
+	cg["phase"] = "pour"
+	cg["pour_t"] = 0.0
+	cg["poured"] = f
+
+func lift_draw(ci: Control, W: float, H: float) -> void:
+	var paper := Color(1.0, 0.97, 0.88)
+	var gw := font_size * 1.5
+	var gh := H * 0.3
+	var gx := W * 0.84 - gw / 2.0
+	var gy := H * 0.42
+	ci.draw_rect(Rect2(gx - 4, gy - 4, gw + 8, gh + 8), Color(0.25, 0.17, 0.1, 0.85))
+	ci.draw_rect(Rect2(gx, gy, gw, gh), Color(0.12, 0.1, 0.08, 0.85))
+	if cg.has("z0"):
+		var z0: float = cg["z0"]
+		var z1: float = cg["z1"]
+		ci.draw_rect(Rect2(gx, gy + gh * (1.0 - z1), gw, gh * (z1 - z0)), Color(0.45, 0.9, 0.45, 0.55))
+		var f := clampf(float(cg.get("fill", 0.0)), 0.0, 1.0)
+		if cg.get("phase", "") != "pour":
+			var col := Color(0.45, 0.75, 1.0) if f <= z1 else Color(1.0, 0.55, 0.4)
+			ci.draw_rect(Rect2(gx + 4, gy + gh * (1.0 - f), gw - 8, gh * f), col)
+	ci.draw_string(font, Vector2(gx - font_size * 1.5, gy - font_size * 0.5), tr("통 속 물"), HORIZONTAL_ALIGNMENT_CENTER, gw + font_size * 3.0, int(font_size * 0.8), paper)
+	var hint := tr("화면을 누르고 있다가 초록 칸에서 손을 떼요") if is_touch_device() else tr("마우스를 누르고 있다가 초록 칸에서 떼요")
+	ci.draw_string(font, Vector2(0, H * 0.8), hint, HORIZONTAL_ALIGNMENT_CENTER, W, int(font_size * 0.8), paper)
