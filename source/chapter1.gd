@@ -175,12 +175,9 @@ func make_paddy(center: Vector3, w: float, d: float) -> void:
 func spawn_rice(pile: Node3D) -> void:
 	for i in 3:
 		var p := Vector3((i - 1) * 0.85, 0, rng.randf_range(-0.2, 0.2))
-		add_blobs(pile, [[p + Vector3(0, 0.5, 0), Vector3(0.75, 1.0, 0.6), Color(1, 0.95, 0.8)], [p + Vector3(0, 1.02, 0), Vector3(0.4, 0.2, 0.35), Color(0.95, 0.85, 0.6)]], thatch_blob_mat)
-		add_beam(pile, make_color(Color(0.55, 0.4, 0.2)), p + Vector3(-0.3, 0.9, 0), p + Vector3(0.3, 0.9, 0), 0.04, 0.04)
-	var heap := [[Vector3(0, 0.2, 0.75), Vector3(1.3, 0.4, 0.9), Color(0.98, 0.97, 0.92)]]
-	for i in 14:
-		heap.append([Vector3(rng.randf_range(-0.8, 0.8), 0.04, 0.75 + rng.randf_range(-0.6, 0.6)), Vector3(0.06, 0.04, 0.04), Color(1, 1, 0.96)])
-	add_blobs(pile, heap)
+		var sack := kit_instance(pile, gamani_mesh(), p)
+		sack.rotation.y = rng.randf_range(-0.25, 0.25)
+	kit_instance(pile, rice_heap_mesh(), Vector3(0, 0, 0.75))
 
 func spawn_silk(pile: Node3D) -> void:
 	var silk := [Color(0.85, 0.2, 0.3), Color(0.2, 0.4, 0.8), Color(0.95, 0.75, 0.2), Color(0.3, 0.65, 0.4), Color(0.75, 0.45, 0.85)]
@@ -200,16 +197,13 @@ func spawn_gold(pile: Node3D) -> void:
 	lid.rotation.x = -1.1
 	for sx in [-0.55, 0.55]:
 		add_mbox(pile, gold, Vector3(0.06, 0.62, 0.82), Vector3(sx, 0.31, 0))
-	var heap := []
-	for i in 22:
-		heap.append([Vector3(rng.randf_range(-0.45, 0.45), 0.62 + rng.randf() * 0.15, rng.randf_range(-0.28, 0.28)), Vector3(0.16, 0.05, 0.16), Color(1, 0.82, 0.25)])
-	var jewels := [Color(0.9, 0.15, 0.25), Color(0.2, 0.75, 0.5), Color(0.3, 0.45, 0.95)]
-	for i in 4:
-		heap.append([Vector3(rng.randf_range(-0.35, 0.35), 0.75, rng.randf_range(-0.2, 0.2)), Vector3(0.12, 0.12, 0.12), jewels[i % 3]])
-	add_blobs(pile, heap, blob_gloss())
+	# 궤짝에 수북한 엽전·보석 더미
+	kit_instance(pile, treasure_heap_mesh(), Vector3(0, 0.58, 0)).material_override = treasure_material()
 	# 말굽 은덩이와 엽전 꾸러미
 	for i in 3:
-		add_mbox(pile, gold, Vector3(0.36, 0.16, 0.22), Vector3(-0.9 + i * 0.25, 0.08, 0.75))
+		var ing := kit_instance(pile, ingot_mesh(Color(0.86, 0.88, 0.92) if i % 2 == 0 else Color(1.0, 0.8, 0.3)), Vector3(-0.9 + i * 0.27, 0, 0.75))
+		ing.material_override = treasure_material()
+		ing.rotation.y = 0.3 * (i - 1)
 	for i in 3:
 		for k in 5:
 			add_mcyl(pile, gold, 0.12, 0.12, 0.035, Vector3(0.75 + i * 0.28, 0.02 + k * 0.04, 0.7 - i * 0.1))
@@ -959,7 +953,9 @@ func scene_setup(scene: String) -> void:
 			world_game_begin(stand, jar + Vector3(0, 0, 0.4), jar + Vector3(0.9, 1.5, 2.9), jar + Vector3(-0.3, 0.75, 0.4))
 			for c in ong_cracks:
 				world_hide(c)
-			var patch := blob_node([[Vector3.ZERO, Vector3(0.34, 0.5, 0.06), Color(0.62, 0.45, 0.3)]])
+			var patch := Node3D.new()
+			world_node(patch)
+			kit_instance(patch, clay_patch_mesh(), Vector3(0, 0, -0.012))
 			patch.position = jar + Vector3(-0.05, 0.66, 0.52)
 			patch.scale = Vector3(0.05, 0.05, 1)
 			w["patch"] = patch
@@ -968,7 +964,9 @@ func scene_setup(scene: String) -> void:
 			var c0 := jar + Vector3(-0.1, 0.85, 0.53)
 			w["crack_on"].append(world_node(add_beam(self, cr, c0, c0 + Vector3(0.12, -0.2, 0.02), 0.025, 0.02)))
 			w["crack_on"].append(world_node(add_beam(self, cr, c0 + Vector3(0.12, -0.2, 0.02), c0 + Vector3(0.02, -0.4, 0.04), 0.025, 0.02)))
-			var trowel := blob_node([[Vector3.ZERO, Vector3(0.16, 0.04, 0.24), Color(0.55, 0.57, 0.6)], [Vector3(0, 0.06, -0.14), Vector3(0.04, 0.12, 0.04), Color(0.55, 0.38, 0.22)]], blob_gloss())
+			var trowel := Node3D.new()
+			world_node(trowel)
+			kit_instance(trowel, trowel_mesh())
 			w["trowel"] = trowel
 			w["jar_c"] = jar + Vector3(-0.05, 0.66, 0.58)
 		"saw":
@@ -1014,7 +1012,9 @@ func scene_setup(scene: String) -> void:
 			if npcs.has("park"):
 				world_move(npcs["park"], dig + Vector3(-0.9, 0, 0.9), dig)
 			hold_tool("shovel")
-			var pile := blob_node([[Vector3.ZERO, Vector3(0.7, 0.4, 0.6), Color(0.45, 0.33, 0.22)]])
+			var pile := Node3D.new()
+			world_node(pile)
+			kit_instance(pile, dirt_pile_mesh(), Vector3(0, -0.04, 0))
 			pile.position = dig + Vector3(1.0, 0.0, -0.3)
 			pile.scale = Vector3(0.2, 0.2, 0.2)
 			w["pile"] = pile
@@ -1809,29 +1809,26 @@ func make_sansin_pond(c: Vector3) -> void:
 	stones.append([c + Vector3(1.6, 1.1, -3.3), Vector3(1.4, 0.3, 1.1), Color(0.38, 0.52, 0.28)])
 	stones.append([c + Vector3(2.6, 0.3, -2.6), Vector3(0.9, 0.7, 0.8), Color(0.6, 0.59, 0.56)])
 	add_blobs(self, stones, stone_blob_mat)
-	var reeds := []
+	# 갈대·부들, 연잎·연꽃 (흥부네 연못과 같은 한 덩어리 입체, 연못 가운데를 원점으로)
+	var st := MeshKit.begin()
 	for ang in [-1.2, -0.7, -0.2, 0.4, 0.9]:
-		var base := c + Vector3(cos(ang) * rad * 0.95, 0, sin(ang) * rad * 0.95)
+		var base := Vector3(cos(ang) * rad * 0.95, 0, sin(ang) * rad * 0.95)
 		for i in 6:
 			var p := base + Vector3(r.randf_range(-0.4, 0.4), 0, r.randf_range(-0.4, 0.4))
 			var hgt := r.randf_range(0.9, 1.5)
-			var tilt := Vector3(r.randf_range(-12, 12), 0, r.randf_range(-12, 12))
-			reeds.append([p + Vector3(0, hgt * 0.5, 0), Vector3(0.05, hgt, 0.05), Color(0.42, 0.62, 0.28), tilt])
 			if i % 2 == 0:
-				reeds.append([p + Vector3(0, hgt * 0.85, 0), Vector3(0.1, 0.3, 0.1), Color(0.48, 0.3, 0.16), tilt])
+				kit_cattail(st, p, hgt, r)
 			else:
-				reeds.append([p + Vector3(0.06, hgt * 0.35, 0), Vector3(0.16, hgt * 0.6, 0.04), Color(0.5, 0.7, 0.32), tilt + Vector3(0, 0, 18)])
-	add_blobs(self, reeds)
-	var pads := []
+				kit_reed(st, p, hgt * 1.1, r)
 	for i in 7:
 		var pa := r.randf_range(-1.6, 1.4)
 		var pr := r.randf_range(0.45, 0.85)
-		var p := c + Vector3(cos(pa) * rad * pr, 0.075, sin(pa) * rad * pr)
-		pads.append([p, Vector3(0.7, 0.04, 0.6), Color(0.36, 0.62, 0.3).lerp(Color(0.48, 0.7, 0.34), r.randf())])
+		var p := Vector3(cos(pa) * rad * pr, 0.075, sin(pa) * rad * pr)
+		kit_lotus_pad(st, p, r.randf_range(0.3, 0.42), r.randf() * TAU, Color(0.36, 0.62, 0.3).lerp(Color(0.48, 0.7, 0.34), r.randf()))
 		if i % 2 == 0:
-			pads.append([p + Vector3(0.1, 0.08, 0), Vector3(0.24, 0.16, 0.24), Color(1.0, 0.72, 0.82)])
-			pads.append([p + Vector3(0.1, 0.14, 0), Vector3(0.1, 0.08, 0.1), Color(1.0, 0.92, 0.5)])
-	add_blobs(self, pads, null, true)
+			kit_lotus_flower(st, p + Vector3(0.1, 0.1, 0), 1.0)
+	var plants := kit_instance(self, MeshKit.finish(st), c)
+	plants.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	make_tree(c + Vector3(-1.2, 0, -4.6), "Willow0")
 
 func make_forest() -> void:
@@ -2585,9 +2582,7 @@ func make_axe_model(kind: String) -> Node3D:
 	if kind == "iron":
 		# 녹슨 자국과 이 빠진 날
 		# 날 표면에 얇게 번진 녹 (납작한 얼룩)
-		add_blobs(n, [[Vector3(0.12, 0.4, 0.024), Vector3(0.07, 0.045, 0.006), Color(0.55, 0.32, 0.18)],
-			[Vector3(0.06, 0.33, 0.03), Vector3(0.05, 0.03, 0.006), Color(0.5, 0.3, 0.18)],
-			[Vector3(0.17, 0.32, -0.019), Vector3(0.06, 0.04, 0.006), Color(0.48, 0.28, 0.16)]])
+		kit_instance(n, axe_rust_mesh())
 	else:
 		# 날에 박힌 보석 한 알
 		var gem := MeshInstance3D.new()
@@ -2779,7 +2774,8 @@ func start_gam3d() -> void:
 			slots.append(p)
 	var fruits := []
 	for p in slots:
-		var f := blob_node([[Vector3.ZERO, Vector3(0.44, 0.38, 0.44), Color(0.45, 0.65, 0.2)], [Vector3(0, 0.19, 0), Vector3(0.2, 0.06, 0.2), Color(0.25, 0.4, 0.15)]])
+		var f := gam_fruit_node(gam_ripe_color(0.0))
+		f.rotation.y = r.randf() * TAU
 		f.global_position = p
 		f.visible = false
 		fruits.append({"node": f, "pos": p, "state": "empty", "t": r.randf_range(0.3, 6.0), "dur": 0.0})
@@ -2789,17 +2785,14 @@ func start_gam3d() -> void:
 	var kk := []
 	for k in 3:
 		var kp := top + Vector3((k - 1) * 0.42, absf(k - 1) * -0.18, 0.1)
-		var kf := blob_node([[Vector3.ZERO, Vector3(0.34, 0.3, 0.34), Color(0.92, 0.3, 0.06)], [Vector3(0, 0.15, 0), Vector3(0.16, 0.05, 0.16), Color(0.25, 0.4, 0.15)]])
+		var kf := gam_fruit_node(Color(0.92, 0.3, 0.06))
+		kf.scale = Vector3.ONE * 0.78
 		kf.global_position = kp
 		kk.append(kf)
 	w["kkachi"] = kk
-	var bird := blob_node([
-		[Vector3(0, 0, 0), Vector3(0.26, 0.24, 0.4), Color(0.08, 0.08, 0.12)],
-		[Vector3(0.0, -0.03, 0.04), Vector3(0.2, 0.14, 0.24), Color(0.96, 0.96, 0.96)],
-		[Vector3(0, 0.13, 0.16), Vector3(0.17, 0.16, 0.17), Color(0.08, 0.08, 0.12)],
-		[Vector3(0, 0.12, 0.27), Vector3(0.05, 0.04, 0.09), Color(0.2, 0.2, 0.22)],
-		[Vector3(0, 0.04, -0.34), Vector3(0.08, 0.05, 0.42), Color(0.1, 0.12, 0.25)],
-	])
+	var bird := Node3D.new()
+	world_node(bird)
+	kit_instance(bird, magpie_mesh(), Vector3(0, 0.05, 0))
 	bird.global_position = top + Vector3(0.85, 0.12, 0.0)
 	bird.rotation.y = -0.6
 	w["bird"] = bird
@@ -2807,8 +2800,7 @@ func start_gam3d() -> void:
 	var basket := Node3D.new()
 	world_node(basket)
 	basket.global_position = stand + Vector3(-0.8, 0, 0.4)
-	add_mcyl(basket, thatch_dark_mat, 0.32, 0.24, 0.3, Vector3(0, 0.15, 0))
-	add_blobs(basket, [[Vector3(0, 0.29, 0), Vector3(0.6, 0.08, 0.6), Color(0.9, 0.78, 0.5)]], thatch_blob_mat)
+	kit_instance(basket, basket_mesh())
 	w["basket"] = basket
 	w["in_basket"] = 0
 	gam_info()
@@ -2886,9 +2878,11 @@ func update_gam(delta: float) -> void:
 					sfx("coin", 1.0 + mg_count * 0.05)
 					w["in_basket"] = int(w["in_basket"]) + 1
 					var bk: Node3D = w["basket"]
-					var heap := blob_node([[Vector3.ZERO, Vector3(0.24, 0.21, 0.24), Color(0.94, 0.38, 0.06)]])
+					var heap := gam_fruit_node(Color(0.94, 0.38, 0.06))
+					heap.scale = Vector3.ONE * 0.55
 					var ib: int = w["in_basket"]
-					heap.global_position = bk.global_position + Vector3(cos(ib * 2.4) * 0.14, 0.33 + ib * 0.025, sin(ib * 2.4) * 0.14)
+					heap.rotation = Vector3(rng.randf_range(-0.4, 0.4), rng.randf() * TAU, rng.randf_range(-0.4, 0.4))
+					heap.global_position = bk.global_position + Vector3(cos(ib * 2.4) * minf(0.2, 0.06 + ib * 0.02), 0.12 + minf(ib, 12) * 0.018, sin(ib * 2.4) * minf(0.2, 0.06 + ib * 0.02))
 					pop3d(bk)
 					gam_reset(f)
 	var bird: Node3D = w["bird"]
@@ -2896,10 +2890,8 @@ func update_gam(delta: float) -> void:
 	gam_info()
 
 func gam_color(n: Node3D, k: float) -> void:
-	for mm in n.find_children("*", "MultiMeshInstance3D", true, false):
-		var mmi := mm as MultiMeshInstance3D
-		mmi.multimesh.set_instance_color(0, gam_ripe_color(k))
-		return
+	if n.has_meta("tint"):
+		(n.get_meta("tint") as StandardMaterial3D).albedo_color = gam_ripe_color(k)
 
 func gam_reset(f: Dictionary) -> void:
 	var n: Node3D = f["node"]
@@ -3041,3 +3033,530 @@ func arrive_from(from: String) -> void:
 		player.position = Vector3(-2.0, 0.3, 29.0)
 		cam_yaw = 0.0
 		cam_yaw_target = 0.0
+
+# ---------- 동그라미 고치기 흥부네 2 (2026-12-01): 감·까치·바구니, 흙 반죽·흙손, 물꼬 흙더미, 쌀가마니·금은보화, 도끼 녹 ----------
+
+# 감 몸통: 위아래가 살짝 눌리고 네 쪽으로 각진 단감 (지름 약 0.45, 가운데 원점). 색은 재질로 입혀요(흰 바탕 명암만)
+func persimmon_body_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("persimmon_body"):
+		return prop_mesh_cache["persimmon_body"]
+	var st := MeshKit.begin()
+	var ctrl := [
+		[-0.19, 0.0, 0.015, 0.015],
+		[-0.178, 0.0, 0.11, 0.11],
+		[-0.13, 0.0, 0.198, 0.198],
+		[-0.03, 0.0, 0.226, 0.226],
+		[0.07, 0.0, 0.218, 0.218],
+		[0.13, 0.0, 0.178, 0.178],
+		[0.162, 0.0, 0.1, 0.1],
+		[0.158, 0.0, 0.02, 0.02],
+	]
+	var rings := smooth_rings(ctrl, 4, false)
+	var colf := func(t: float, a: float) -> Color:
+		var groove := maxf(0.0, -cos(a * 4.0))
+		var k := Color(1, 1, 1).darkened(0.2 * clampf(0.4 - t, 0.0, 0.4) / 0.4)
+		k = k.darkened(groove * 0.08 * sin(PI * t))
+		# 햇빛 받은 윗볼은 조금 밝게, 꼭지 둘레는 살짝 짙게
+		k = k.lightened(0.12 * clampf(sin(a + 0.6) * (t - 0.4) * 2.0, 0.0, 1.0))
+		if t > 0.9:
+			k = k.darkened(0.12)
+		return k
+	var radf := func(t: float, a: float) -> float:
+		return 1.0 + 0.035 * cos(a * 4.0) * sin(PI * t)
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 32, colf, radf)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["persimmon_body"] = m
+	return m
+
+# 감 꼭지: 네 장의 넓은 꽃받침과 짧고 굵은 꼭지
+func persimmon_cap_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("persimmon_cap"):
+		return prop_mesh_cache["persimmon_cap"]
+	var st := MeshKit.begin()
+	var top := Vector3(0, 0.152, 0)
+	var g := Color(0.3, 0.38, 0.16)
+	for i in 4:
+		var a := TAU * i / 4.0 + 0.4
+		var out := Vector3(cos(a), 0.05, sin(a))
+		MeshKit.leaf(st, top, out, Vector3(-sin(a), 0, cos(a)), 0.12, 0.1, g.lerp(Color(0.42, 0.32, 0.16), 0.3 * (i % 2)), -0.12, "oval")
+	MeshKit.tube(st, top + Vector3(0, -0.01, 0), top + Vector3(0, 0.012, 0), 0.04, 0.04, g.darkened(0.15), 4)
+	MeshKit.tube(st, top + Vector3(0, 0.012, 0), top + Vector3(0.01, 0.06, 0.005), 0.013, 0.01, Color(0.36, 0.26, 0.14), 6)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["persimmon_cap"] = m
+	return m
+
+# 감 한 알 노드: 몸통 재질 색을 바꿔 풋감 → 홍시로 익어 가요 (meta "tint")
+func gam_fruit_node(tint: Color) -> Node3D:
+	var n := Node3D.new()
+	world_node(n)
+	var body := MeshInstance3D.new()
+	body.mesh = persimmon_body_mesh()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_color = tint
+	mat.roughness = 0.32
+	mat.metallic_specular = 0.6
+	body.material_override = mat
+	n.add_child(body)
+	kit_instance(n, persimmon_cap_mesh())
+	n.set_meta("tint", mat)
+	return n
+
+# 까치: 검은 머리와 등, 흰 배와 어깨 흰 띠, 푸른 윤기 도는 날개, 긴 꽁지 (머리가 +z, 몸 가운데 원점)
+func magpie_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("magpie"):
+		return prop_mesh_cache["magpie"]
+	var st := MeshKit.begin()
+	var ctrl := [
+		[-0.17, 0.0, 0.025, 0.02],
+		[-0.14, 0.0, 0.07, 0.06],
+		[-0.06, -0.012, 0.118, 0.112],
+		[0.03, -0.004, 0.128, 0.12],
+		[0.1, 0.035, 0.1, 0.098],
+		[0.14, 0.088, 0.078, 0.08],
+		[0.185, 0.118, 0.08, 0.076],
+		[0.23, 0.122, 0.06, 0.056],
+		[0.258, 0.118, 0.018, 0.018],
+	]
+	var rings := smooth_rings(ctrl, 4, true)
+	var black := Color(0.06, 0.06, 0.08)
+	var white := Color(0.95, 0.95, 0.93)
+	var blue := Color(0.1, 0.16, 0.34)
+	var colf := func(t: float, a: float) -> Color:
+		var z := lerpf(-0.17, 0.258, t)
+		var up := sin(a)
+		var side := absf(cos(a))
+		if z > 0.1:
+			return black
+		# 어깨의 흰 띠
+		if side > 0.55 and up > 0.05 and up < 0.62 and z > -0.07 and z < 0.06:
+			return white
+		# 접힌 날개: 푸른 윤기
+		if side > 0.5 and up > -0.25 and z <= -0.07:
+			return blue.lerp(black, 0.3 + 0.3 * sin(z * 90.0))
+		if up < -0.15 and z > -0.13:
+			return white
+		return black.lerp(blue, 0.15 * maxf(0.0, up))
+	kit_loft(st, rings, Vector3(1, 0, 0), Vector3(0, 1, 0), 22, colf)
+	for sx in [-1.0, 1.0]:
+		var ep := Vector3(sx * 0.064, 0.135, 0.205)
+		MeshKit.ball(st, ep, Vector3(0.012, 0.013, 0.013), Color(0.02, 0.02, 0.03), 8, 5)
+		MeshKit.ball(st, ep + Vector3(sx * 0.008, 0.005, 0.004), Vector3(0.004, 0.004, 0.004), Color(1, 1, 1), 4, 3)
+		# 날개 끝 칼깃 (꽁지 쪽으로 겹쳐서)
+		for k in 3:
+			MeshKit.leaf(st, Vector3(sx * (0.105 - k * 0.012), 0.02 + k * 0.012, -0.08 - k * 0.01), Vector3(sx * 0.08, 0.05, -1.0), Vector3(0, 1, 0), 0.16, 0.04, blue.darkened(0.2 * k), 0.03, "long")
+		# 다리와 발가락
+		MeshKit.tube(st, Vector3(sx * 0.04, -0.09, 0.02), Vector3(sx * 0.042, -0.17, 0.03), 0.011, 0.009, Color(0.12, 0.12, 0.14), 4)
+		for tt in [-0.45, 0.0, 0.45]:
+			MeshKit.tube(st, Vector3(sx * 0.042, -0.17, 0.03), Vector3(sx * 0.042 + sin(tt) * 0.045, -0.172, 0.03 + cos(tt) * 0.045), 0.006, 0.005, Color(0.12, 0.12, 0.14), 3)
+		MeshKit.tube(st, Vector3(sx * 0.042, -0.17, 0.03), Vector3(sx * 0.042, -0.172, -0.012), 0.006, 0.005, Color(0.12, 0.12, 0.14), 3)
+	# 굵고 뾰족한 검은 부리
+	MeshKit.tube(st, Vector3(0, 0.122, 0.245), Vector3(0, 0.108, 0.318), 0.022, 0.002, Color(0.1, 0.1, 0.11), 8)
+	# 긴 꽁지 (가운데가 가장 길고 초록·남색 윤기)
+	for k in 3:
+		var sx2 := (k - 1) * 0.022
+		var len2 := 0.44 - absf(k - 1) * 0.06
+		MeshKit.leaf(st, Vector3(sx2, 0.01, -0.15), Vector3(sx2 * 2.0, 0.14, -1.0), Vector3(1, 0, 0), len2, 0.07, Color(0.06, 0.2, 0.22).lerp(blue, 0.5 * absf(k - 1)), 0.05, "long")
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["magpie"] = m
+	return m
+
+# 대오리 바구니: 아래가 좁은 사발 모양, 날과 씨를 엇갈려 엮은 무늬, 굵게 감은 테두리 (바닥 y=0, 높이 0.3)
+func basket_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("basket"):
+		return prop_mesh_cache["basket"]
+	var st := MeshKit.begin()
+	var light := Color(0.82, 0.68, 0.42)
+	var dark := Color(0.6, 0.46, 0.26)
+	var ctrl := [
+		[0.0, 0.0, 0.2, 0.2],
+		[0.03, 0.0, 0.235, 0.235],
+		[0.15, 0.0, 0.3, 0.3],
+		[0.3, 0.0, 0.34, 0.34],
+	]
+	var rings := smooth_rings(ctrl, 5, false)
+	var colf := func(t: float, a: float) -> Color:
+		var col_i := int(floor(a / TAU * 36.0))
+		var row_i := int(floor(t * 9.0))
+		var k := light if (col_i + row_i) % 2 == 0 else dark
+		return k.darkened(0.15 * (1.0 - t))
+	var radf := func(t: float, a: float) -> float:
+		var col_i := int(floor(a / TAU * 36.0))
+		var row_i := int(floor(t * 9.0))
+		return 1.0 + (0.018 if (col_i + row_i) % 2 == 0 else 0.0)
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 72, colf, radf, false)
+	# 안쪽 벽 (조금 작게, 어둡게) 과 바닥
+	var inner := []
+	for rg in rings:
+		inner.append([(rg[0] as Vector3) + Vector3(0, 0.012, 0), float(rg[1]) * 0.95, float(rg[2]) * 0.95])
+	kit_loft(st, inner, Vector3(0, 0, 1), Vector3(1, 0, 0), 36, func(t: float, a: float) -> Color: return dark.darkened(0.25 - 0.15 * t), Callable(), false)
+	var pts := []
+	for i in 37:
+		var a := TAU * i / 36.0
+		pts.append(Vector3(cos(a) * 0.2, 0.015, sin(a) * 0.2))
+	MeshKit.fan(st, Vector3(0, 0.015, 0), pts, dark.darkened(0.3), dark.darkened(0.2))
+	# 굵게 감은 테두리
+	var n := 40
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var c := dark.darkened(0.1) if i % 2 == 0 else light.darkened(0.05)
+		MeshKit.tube(st, Vector3(cos(a0) * 0.35, 0.3, sin(a0) * 0.35), Vector3(cos(a1) * 0.35, 0.3, sin(a1) * 0.35), 0.026, 0.026, c, 6)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["basket"] = m
+	return m
+
+# 흙 반죽 한 덩이를 독에 펴 바른 자국 (앞면 +z, 가로 0.34 세로 0.5, 흙손으로 문지른 결)
+func clay_patch_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("clay_patch"):
+		return prop_mesh_cache["clay_patch"]
+	var st := MeshKit.begin()
+	var clay := Color(0.6, 0.43, 0.28)
+	var wet := Color(0.42, 0.29, 0.19)
+	var seg := 28
+	var nr := 6
+	var pts := []
+	var cols := []
+	for j in nr + 1:
+		var s := float(j) / nr
+		var row := []
+		var crow := []
+		for i in seg + 1:
+			var a := TAU * i / seg
+			var edge := 1.0 + 0.13 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 7.0 + 0.4)
+			var x := cos(a) * 0.17 * edge * s
+			var y := sin(a) * 0.25 * edge * s
+			# 가운데가 도톰하고 흙손이 지나간 비스듬한 결
+			var z := 0.03 * (1.0 - s * s) + 0.004 * sin(x * 50.0 + y * 30.0) * (1.0 - s)
+			row.append(Vector3(x, y, z))
+			var stroke := 0.5 + 0.5 * sin(x * 45.0 + y * 28.0)
+			crow.append(clay.lerp(clay.lightened(0.14), stroke * (1.0 - s)).lerp(wet, s * s))
+		pts.append(row)
+		cols.append(crow)
+	for j in nr:
+		for i in seg:
+			MeshKit.quad(st, pts[j][i], pts[j + 1][i], pts[j + 1][i + 1], pts[j][i + 1], cols[j][i], cols[j + 1][i], cols[j + 1][i + 1], cols[j][i + 1])
+	# 가장자리에 밀려 붙은 흙 부스러기
+	var r := RandomNumberGenerator.new()
+	r.seed = 21
+	for k in 7:
+		var a := r.randf() * TAU
+		var p := Vector3(cos(a) * 0.19, sin(a) * 0.27, 0.006)
+		MeshKit.ball(st, p, Vector3(0.018, 0.014, 0.01) * r.randf_range(0.7, 1.3), wet.lightened(0.05), 5, 3)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["clay_patch"] = m
+	return m
+
+# 흙손: 끝이 둥근 얇은 쇠 날, 휘어 올라간 목, 날과 나란한 나무 손잡이 (날은 xz 평면, 가운데 원점)
+func trowel_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("trowel"):
+		return prop_mesh_cache["trowel"]
+	var st := MeshKit.begin()
+	var steel := Color(0.6, 0.62, 0.66)
+	var edge := Color(0.82, 0.84, 0.88)
+	var top_pts := []
+	var bot_pts := []
+	var n := 32
+	for i in n + 1:
+		var a := TAU * i / n
+		# 앞(+z)은 둥글게 뾰족, 뒤는 넓고 둥근 날
+		var front := clampf(sin(a), 0.0, 1.0)
+		var rx := 0.08 * (1.0 - 0.35 * front)
+		var rz := 0.12 + 0.02 * front
+		var p := Vector3(cos(a) * rx, 0.0, sin(a) * rz)
+		top_pts.append(p + Vector3(0, 0.004, 0))
+		bot_pts.append(p - Vector3(0, 0.004, 0))
+	MeshKit.fan(st, Vector3(0, 0.005, 0), top_pts, steel.lightened(0.1), edge)
+	MeshKit.fan(st, Vector3(0, -0.005, 0), bot_pts, steel.darkened(0.1), edge)
+	for i in n:
+		MeshKit.quad(st, top_pts[i], bot_pts[i], bot_pts[i + 1], top_pts[i + 1], edge, edge, edge, edge)
+	# 날 밑면에 묻은 흙
+	MeshKit.ball(st, Vector3(0.01, -0.006, 0.05), Vector3(0.05, 0.006, 0.06), Color(0.55, 0.4, 0.27), 8, 3)
+	# 목과 손잡이
+	var neck0 := Vector3(0, 0.004, -0.02)
+	var neck1 := Vector3(0, 0.05, -0.04)
+	var neck2 := Vector3(0, 0.062, -0.07)
+	MeshKit.tube(st, neck0, neck1, 0.008, 0.008, steel.darkened(0.2), 6)
+	MeshKit.tube(st, neck1, neck2, 0.008, 0.008, steel.darkened(0.2), 6)
+	MeshKit.tube(st, neck2, neck2 + Vector3(0, 0, -0.025), 0.02, 0.02, Color(0.45, 0.44, 0.42), 8)
+	MeshKit.tube(st, neck2 + Vector3(0, 0, -0.025), neck2 + Vector3(0, 0.004, -0.17), 0.022, 0.026, Color(0.55, 0.38, 0.22), 10, Color(0.42, 0.28, 0.16))
+	MeshKit.ball(st, neck2 + Vector3(0, 0.004, -0.17), Vector3(0.026, 0.026, 0.01), Color(0.42, 0.28, 0.16), 8, 4)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["trowel"] = m
+	return m
+
+# 물꼬 흙더미: 삽으로 떠 쌓은 젖은 흙 둔덕(가로 0.76, 높이 0.26), 삽날 자국, 흙덩이와 뜯긴 풀뿌리
+func dirt_pile_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("dirt_pile"):
+		return prop_mesh_cache["dirt_pile"]
+	var st := MeshKit.begin()
+	var dry := Color(0.52, 0.4, 0.27)
+	var wet := Color(0.33, 0.24, 0.16)
+	var seg := 30
+	var nr := 7
+	var pts := []
+	var cols := []
+	for j in nr + 1:
+		var s := float(j) / nr
+		var row := []
+		var crow := []
+		for i in seg + 1:
+			var a := TAU * i / seg
+			var edge := 1.0 + 0.1 * sin(a * 3.0 + 0.5) + 0.06 * sin(a * 7.0)
+			var x := cos(a) * 0.38 * edge * s
+			var z := sin(a) * 0.32 * edge * s
+			# 삽으로 떠 엎은 자리마다 판판한 면이 생겨요
+			var spade := absf(sin(a * 2.5 + s * 2.0))
+			var y := 0.26 * pow(maxf(0.0, 1.0 - s * s), 0.8) * (1.0 + 0.08 * spade - 0.04 * sin(a * 5.0 + 1.0)) - 0.01 * s
+			row.append(Vector3(x, y, z))
+			var k := dry.lerp(wet, clampf(s * 1.1 - 0.15, 0.0, 1.0))
+			k = k.darkened(0.12 * (1.0 - spade) * (1.0 - s))
+			crow.append(k)
+		pts.append(row)
+		cols.append(crow)
+	for j in nr:
+		for i in seg:
+			MeshKit.quad(st, pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i], cols[j][i], cols[j][i + 1], cols[j + 1][i + 1], cols[j + 1][i])
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	for k in 10:
+		var a := r.randf() * TAU
+		var d := r.randf_range(0.25, 0.95)
+		var x := cos(a) * 0.38 * d
+		var z := sin(a) * 0.32 * d
+		var y := 0.26 * pow(maxf(0.0, 1.0 - d * d), 0.8)
+		var sz := r.randf_range(0.035, 0.07)
+		var bs := Basis.from_euler(Vector3(r.randf() * 2.0, r.randf() * TAU, r.randf() * 2.0))
+		MeshKit.ball(st, Vector3(x, y, z), Vector3(sz, sz * 0.7, sz * 0.85), wet.lerp(dry, r.randf()), 5, 3, bs)
+		# 흙덩이에 붙은 풀
+		if k % 3 == 0:
+			for q in 3:
+				var la := r.randf() * TAU
+				MeshKit.leaf(st, Vector3(x, y + sz * 0.5, z), Vector3(cos(la) * 0.5, 1.0, sin(la) * 0.5), Vector3(-sin(la), 0, cos(la)), 0.09, 0.012, Color(0.38, 0.55, 0.24), 0.3, "long")
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["dirt_pile"] = m
+	return m
+
+# 쌀가마니: 볏짚으로 촘촘히 엮은 네모진 자루, 새끼줄 두 줄, 꼭대기를 접어 묶고 삐져나온 짚 (바닥 y=0, 높이 약 1.05)
+func gamani_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("gamani"):
+		return prop_mesh_cache["gamani"]
+	var st := MeshKit.begin()
+	var straw := Color(0.86, 0.73, 0.46)
+	var straw_dk := Color(0.7, 0.56, 0.32)
+	var ctrl := [
+		[0.0, 0.0, 0.26, 0.18],
+		[0.05, 0.0, 0.36, 0.27],
+		[0.4, 0.0, 0.4, 0.3],
+		[0.72, 0.0, 0.38, 0.28],
+		[0.9, 0.0, 0.31, 0.22],
+		[0.99, 0.0, 0.17, 0.1],
+		[1.02, 0.0, 0.03, 0.02],
+	]
+	var rings := smooth_rings(ctrl, 5, false)
+	var sq := func(a: float) -> float:
+		# 네모에 가까운 단면
+		return 1.0 / pow(pow(absf(cos(a)), 4.0) + pow(absf(sin(a)), 4.0), 0.25)
+	var colf := func(t: float, a: float) -> Color:
+		var weave := 0.5 + 0.5 * sin(a * 60.0)
+		var row := 0.5 + 0.5 * sin(t * 90.0)
+		var k := straw.lerp(straw_dk, weave * 0.35 + row * 0.2)
+		return k.darkened(0.18 * clampf(0.15 - t, 0.0, 0.15) / 0.15)
+	var radf := func(t: float, a: float) -> float:
+		return float(sq.call(a)) * (1.0 + 0.015 * sin(a * 60.0)) * (1.0 + 0.03 * sin(a * 2.0 + t * 7.0))
+	kit_loft(st, rings, Vector3(1, 0, 0), Vector3(0, 0, 1), 64, colf, radf)
+	# 허리에 감은 새끼줄 두 줄 (단면을 따라)
+	var rope := Color(0.62, 0.47, 0.25)
+	for band in [[0.32, 0.405, 0.305], [0.7, 0.39, 0.29]]:
+		var y: float = band[0]
+		var m2 := 40
+		for i in m2:
+			var a0 := TAU * i / m2
+			var a1 := TAU * (i + 1) / m2
+			var p0 := Vector3(cos(a0) * float(band[1]), y, sin(a0) * float(band[2])) * Vector3(float(sq.call(a0)), 1, float(sq.call(a0))) * Vector3(1.02, 1, 1.03)
+			var p1 := Vector3(cos(a1) * float(band[1]), y, sin(a1) * float(band[2])) * Vector3(float(sq.call(a1)), 1, float(sq.call(a1))) * Vector3(1.02, 1, 1.03)
+			MeshKit.tube(st, p0 + Vector3(0, 0.008 * sin(i * 2.0), 0), p1 + Vector3(0, 0.008 * sin(i * 2.0 + 2.0), 0), 0.022, 0.022, rope if i % 2 == 0 else rope.lightened(0.12), 5)
+	# 꼭대기에 삐져나온 짚과 매듭
+	var r := RandomNumberGenerator.new()
+	r.seed = 33
+	for k in 22:
+		var a := r.randf() * TAU
+		var p := Vector3(cos(a) * r.randf_range(0.02, 0.14), 0.99, sin(a) * r.randf_range(0.02, 0.08))
+		var d := Vector3(cos(a) * r.randf_range(0.3, 1.0), r.randf_range(0.4, 1.0), sin(a) * r.randf_range(0.3, 1.0)).normalized()
+		MeshKit.tube(st, p, p + d * r.randf_range(0.08, 0.18), 0.006, 0.003, straw.lightened(r.randf() * 0.15), 3)
+	MeshKit.tube(st, Vector3(-0.08, 1.0, 0), Vector3(0.08, 1.0, 0), 0.03, 0.03, rope, 6)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["gamani"] = m
+	return m
+
+# 쏟아진 흰쌀 무더기: 낮은 산처럼 쌓이고 가장자리에 흩어진 쌀알 (가운데 원점, 가로 1.3)
+func rice_heap_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("rice_heap"):
+		return prop_mesh_cache["rice_heap"]
+	var st := MeshKit.begin()
+	var white := Color(0.98, 0.97, 0.92)
+	var seg := 32
+	var nr := 7
+	var pts := []
+	var cols := []
+	for j in nr + 1:
+		var s := float(j) / nr
+		var row := []
+		var crow := []
+		for i in seg + 1:
+			var a := TAU * i / seg
+			var edge := 1.0 + 0.08 * sin(a * 4.0 + 1.3) + 0.05 * sin(a * 9.0)
+			var x := cos(a) * 0.65 * edge * s
+			var z := sin(a) * 0.45 * edge * s
+			var y := 0.36 * pow(maxf(0.0, 1.0 - s), 1.2)
+			row.append(Vector3(x, y, z))
+			var speck := 0.5 + 0.5 * sin(x * 97.0) * sin(z * 83.0)
+			crow.append(white.darkened(0.04 * speck + 0.06 * s))
+		pts.append(row)
+		cols.append(crow)
+	for j in nr:
+		for i in seg:
+			MeshKit.quad(st, pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i], cols[j][i], cols[j][i + 1], cols[j + 1][i + 1], cols[j + 1][i])
+	var r := RandomNumberGenerator.new()
+	r.seed = 41
+	for k in 40:
+		var a := r.randf() * TAU
+		var d := r.randf_range(0.95, 1.4)
+		var p := Vector3(cos(a) * 0.65 * d, 0.012, sin(a) * 0.45 * d)
+		var bs := Basis.from_euler(Vector3(0, r.randf() * TAU, 0))
+		MeshKit.ball(st, p, Vector3(0.018, 0.011, 0.011), white, 5, 3, bs)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["rice_heap"] = m
+	return m
+
+# 깎은 보석: 위아래로 뾰족한 여덟 면 (가운데 원점, 반지름 s)
+func gem_into(st: SurfaceTool, c: Vector3, s: float, col: Color) -> void:
+	var n := 6
+	var top := c + Vector3(0, s * 0.75, 0)
+	var bot := c + Vector3(0, -s * 1.1, 0)
+	for i in n:
+		var a0 := TAU * i / n
+		var a1 := TAU * (i + 1) / n
+		var p0 := c + Vector3(cos(a0) * s, 0, sin(a0) * s)
+		var p1 := c + Vector3(cos(a1) * s, 0, sin(a1) * s)
+		var shade := 0.18 * (i % 2)
+		MeshKit.tri(st, top, p1, p0, col.lightened(0.35), col.lightened(shade), col.lightened(shade))
+		MeshKit.tri(st, bot, p0, p1, col.darkened(0.3), col.darkened(shade), col.darkened(shade))
+
+# 엽전 한 닢: 납작한 동전 테두리와 가운데 네모 구멍 (구멍은 짙은 색으로)
+func coin_into(st: SurfaceTool, c: Vector3, nrm: Vector3, r: float, col: Color) -> void:
+	var b := Basis(Quaternion(Vector3.UP, nrm.normalized()))
+	var th := r * 0.12
+	var pts := []
+	var low := []
+	for i in 13:
+		var a := TAU * i / 12.0
+		pts.append(c + b * Vector3(cos(a) * r, th, sin(a) * r))
+		low.append(c + b * Vector3(cos(a) * r, -th, sin(a) * r))
+	MeshKit.fan(st, c + b * Vector3(0, th, 0), pts, col.lightened(0.15), col)
+	MeshKit.fan(st, c + b * Vector3(0, -th, 0), low, col.darkened(0.1), col.darkened(0.1))
+	for i in 12:
+		MeshKit.quad(st, pts[i], low[i], low[i + 1], pts[i + 1], col.darkened(0.2), col.darkened(0.2), col.darkened(0.2), col.darkened(0.2))
+	var h := r * 0.32
+	var hc := col.darkened(0.55)
+	MeshKit.quad(st, c + b * Vector3(-h, th * 1.2, -h), c + b * Vector3(h, th * 1.2, -h), c + b * Vector3(h, th * 1.2, h), c + b * Vector3(-h, th * 1.2, h), hc, hc, hc, hc)
+
+# 궤짝 속 금은보화: 수북한 엽전 더미, 비스듬히 꽂힌 엽전, 깎은 보석, 말굽 모양 은덩이 (더미 바닥 y=0)
+func treasure_heap_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("treasure"):
+		return prop_mesh_cache["treasure"]
+	var st := MeshKit.begin()
+	var gold := Color(1.0, 0.8, 0.28)
+	var seg := 28
+	var nr := 6
+	var pts := []
+	var cols := []
+	for j in nr + 1:
+		var s := float(j) / nr
+		var row := []
+		var crow := []
+		for i in seg + 1:
+			var a := TAU * i / seg
+			var x := cos(a) * 0.56 * s
+			var z := sin(a) * 0.36 * s
+			var y := 0.24 * (1.0 - s * s) + 0.015 * sin(a * 5.0 + s * 9.0)
+			row.append(Vector3(x, y, z))
+			var glint := 0.5 + 0.5 * sin(x * 60.0 + z * 40.0)
+			crow.append(gold.darkened(0.25 * (1.0 - glint)))
+		pts.append(row)
+		cols.append(crow)
+	for j in nr:
+		for i in seg:
+			MeshKit.quad(st, pts[j][i], pts[j][i + 1], pts[j + 1][i + 1], pts[j + 1][i], cols[j][i], cols[j][i + 1], cols[j + 1][i + 1], cols[j + 1][i])
+	var r := RandomNumberGenerator.new()
+	r.seed = 17
+	for k in 30:
+		var a := r.randf() * TAU
+		var d := r.randf_range(0.0, 0.95)
+		var p := Vector3(cos(a) * 0.56 * d, 0.24 * (1.0 - d * d) + 0.01, sin(a) * 0.36 * d)
+		var nrm := Vector3(r.randf_range(-0.6, 0.6), 1.0, r.randf_range(-0.6, 0.6))
+		coin_into(st, p, nrm, r.randf_range(0.05, 0.065), gold.lerp(Color(0.95, 0.7, 0.2), r.randf()))
+	var jewels := [Color(0.9, 0.12, 0.22), Color(0.15, 0.72, 0.45), Color(0.25, 0.4, 0.95), Color(0.75, 0.3, 0.85)]
+	for k in 6:
+		var a := r.randf() * TAU
+		var d := r.randf_range(0.1, 0.7)
+		var p := Vector3(cos(a) * 0.56 * d, 0.24 * (1.0 - d * d) + 0.05, sin(a) * 0.36 * d)
+		gem_into(st, p, 0.06, jewels[k % 4])
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["treasure"] = m
+	return m
+
+# 말굽 모양 은덩이: 가운데가 움푹하고 양 끝이 귀처럼 올라간 배 모양 (바닥 y=0, 길이 0.36)
+func ingot_mesh(col: Color) -> ArrayMesh:
+	var key := "ingot_%s" % col.to_html()
+	if prop_mesh_cache.has(key):
+		return prop_mesh_cache[key]
+	var st := MeshKit.begin()
+	var rings := []
+	var n := 12
+	for i in n + 1:
+		var t := float(i) / n
+		var x := lerpf(-0.18, 0.18, t)
+		var e := absf(x) / 0.18
+		var rz := 0.1 * (1.0 - 0.35 * e * e) + 0.005
+		var ry := 0.05 + 0.05 * e * e
+		rings.append([Vector3(x, ry, 0), rz, ry])
+	var colf := func(t: float, a: float) -> Color:
+		return col.lightened(0.2 * maxf(0.0, sin(a))).darkened(0.15 * maxf(0.0, -sin(a)))
+	var radf := func(t: float, a: float) -> float:
+		# 윗면 가운데가 움푹 들어가요
+		var mid := 1.0 - absf(t - 0.5) * 2.0
+		return 1.0 - 0.45 * mid * maxf(0.0, sin(a)) * maxf(0.0, sin(a))
+	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(0, 1, 0), 20, colf, radf)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache[key] = m
+	return m
+
+var treasure_mat: StandardMaterial3D = null
+func treasure_material() -> StandardMaterial3D:
+	if treasure_mat == null:
+		treasure_mat = StandardMaterial3D.new()
+		treasure_mat.vertex_color_use_as_albedo = true
+		treasure_mat.metallic = 0.6
+		treasure_mat.roughness = 0.28
+		treasure_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return treasure_mat
+
+# 쇠도끼 날에 번진 녹: 얇게 눌어붙은 불규칙한 얼룩 (날 양면)
+func axe_rust_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("axe_rust"):
+		return prop_mesh_cache["axe_rust"]
+	var st := MeshKit.begin()
+	var spots := [[Vector3(0.12, 0.4, 0.024), 0.035, 0.022, Color(0.55, 0.32, 0.18)], [Vector3(0.06, 0.33, 0.03), 0.025, 0.015, Color(0.5, 0.3, 0.18)], [Vector3(0.17, 0.32, -0.019), 0.03, 0.02, Color(0.48, 0.28, 0.16)]]
+	for sp in spots:
+		var c: Vector3 = sp[0]
+		var pts := []
+		for i in 13:
+			var a := TAU * i / 12.0
+			var e := 1.0 + 0.3 * sin(a * 3.0 + c.x * 40.0)
+			pts.append(c + Vector3(cos(a) * float(sp[1]) * e, sin(a) * float(sp[2]) * e, 0))
+		var col: Color = sp[3]
+		MeshKit.fan(st, c, pts, col, col.lightened(0.12))
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["axe_rust"] = m
+	return m
