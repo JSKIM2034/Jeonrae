@@ -8153,7 +8153,8 @@ func scene_update(delta: float) -> void:
 			var tr: Node3D = w["trowel"]
 			var jc: Vector3 = w["jar_c"]
 			tr.global_position = jc + Vector3(cos(mg_last_angle) * 0.2, -sin(mg_last_angle) * 0.2, 0.06)
-			tr.rotation = Vector3(-1.2, 0, mg_last_angle)
+			# 흙손은 날을 독 겉면에 납작하게 댄 채 둘레를 따라 미끄러지고, 문지르듯 살짝만 기울어요 (빙글빙글 돌지 않게)
+			tr.rotation = Vector3(PI / 2.0 - 0.15, 0.0, 0.3 * sin(mg_last_angle * 2.0))
 			if mg_warn_time > 0.0:
 				tr.position += Vector3(rng.randf_range(-0.02, 0.02), rng.randf_range(-0.02, 0.02), 0)
 		"saw", "ditch":
