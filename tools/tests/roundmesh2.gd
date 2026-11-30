@@ -54,8 +54,21 @@ func _ready() -> void:
 	m.start_game(v["game"], v["cfg"], Callable())
 	await get_tree().create_timer(0.5).timeout
 	check(no_multimesh(m.w["pile"]), "ditch dirt pile is kit mesh")
+	# 물꼬 (2026-12-01 사용자 요청): 둥근 삽, 깊어지는 도랑, 낮아지는 흙더미, 끝 무렵 물
+	check(m.tool_node != null and no_multimesh(m.tool_node) and m.tool_node.find_children("*", "MeshInstance3D", true, false).size() == 1, "shovel is one kit mesh")
+	m.mg_progress = 0.9
+	await get_tree().create_timer(0.3).timeout
+	check(float(m.w["trench_d"]) > 0.8, "trench dug deeper")
+	check((m.w["plug"] as Node3D).scale.y < 0.1, "plug lowered")
+	check((m.w["channel"] as Node3D).visible, "water flows into trench")
+	check(not m.ditch_plug.visible and not m.ditch_open.visible, "village ditch hidden during game")
 	m.end_game(false)
 	await get_tree().create_timer(1.5).timeout
+	check(m.ditch_plug.visible and not m.ditch_open.visible, "plug back after failed game")
+	m.mischief["park"] = 2
+	m.update_ditch_spot()
+	check(not m.ditch_plug.visible and m.ditch_open.visible, "opened ditch after done")
+	check(mesh_ok(m.paddy_bank_mesh(3.0, 3.0)), "rounded paddy bank")
 	# 박 속 보물
 	for order in 3:
 		m.spawn_treasure(order, Vector3(order * 4.0, 0, 30))

@@ -62,6 +62,7 @@ func restore_chapter_state(d: Dictionary) -> void:
 	if mischief.get("ong", 0) == 2:
 		for c in ong_cracks:
 			(c as Node3D).visible = false
+	update_ditch_spot()
 	var tp: Array = d.get("treasure_pos", [])
 	treasure_pos = []
 	for i in tp.size():
@@ -141,13 +142,11 @@ func make_pumpkin(pos: Vector3, s: float, r: RandomNumberGenerator) -> void:
 
 # 박 첨지네 논: 논두렁 + 찰랑이는 물 + 줄 맞춘 모
 func make_paddy(center: Vector3, w: float, d: float) -> void:
-	var earth := make_tex_material(Color(0.6, 0.5, 0.34), plaster_tex, 0.4)
-	add_mbox(self, earth, Vector3(w, 0.25, 0.4), center + Vector3(0, 0.12, d / 2.0))
-	add_mbox(self, earth, Vector3(w, 0.25, 0.4), center + Vector3(0, 0.12, -d / 2.0))
-	add_mbox(self, earth, Vector3(0.4, 0.25, d), center + Vector3(w / 2.0, 0.12, 0))
-	add_mbox(self, earth, Vector3(0.4, 0.25, d), center + Vector3(-w / 2.0, 0.12, 0))
-	add_mbox(self, make_color(Color(0.42, 0.34, 0.24)), Vector3(w - 0.4, 0.04, d - 0.4), center + Vector3(0, 0.02, 0))
-	var wtr := add_mbox(self, water_material(2, Vector4(center.x, center.z, w / 2.0 - 0.2, d / 2.0 - 0.2), Color(0.36, 0.44, 0.36), Color(0.52, 0.6, 0.48), Vector2.ZERO, 0.25), Vector3(w - 0.4, 0.02, d - 0.4), center + Vector3(0, 0.08, 0))
+	# 모서리가 둥근 흙 논두렁 (풀이 자란 둑, 동쪽 물꼬 자리는 끊김)
+	kit_instance(self, paddy_bank_mesh(w / 2.0, d / 2.0), center)
+	var mud := add_mbox(self, make_color(Color(0.42, 0.34, 0.24)), Vector3(w - 0.3, 0.04, d - 0.3), center + Vector3(0, 0.02, 0))
+	mud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var wtr := add_mbox(self, water_material(2, Vector4(center.x, center.z, w / 2.0 - 0.2, d / 2.0 - 0.2), Color(0.36, 0.44, 0.36), Color(0.52, 0.6, 0.48), Vector2.ZERO, 0.25), Vector3(w - 0.3, 0.02, d - 0.3), center + Vector3(0, 0.08, 0))
 	wtr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# 줄 맞춰 심은 푸른 벼 포기 (잎 한 장 한 장 입체, 모양 세 가지를 멀티메시로 가볍게)
 	var r := RandomNumberGenerator.new()
@@ -171,6 +170,7 @@ func make_paddy(center: Vector3, w: float, d: float) -> void:
 		mmi.material_override = kit_material()
 		add_child(mmi)
 	house_rects.append(Rect2(center.x - w / 2.0 - 0.3, center.z - d / 2.0 - 0.3, w + 0.6, d + 0.6))
+	make_ditch_spot(center, w / 2.0)
 
 func spawn_rice(pile: Node3D) -> void:
 	for i in 3:
@@ -1006,25 +1006,38 @@ func scene_setup(scene: String) -> void:
 			w["dir_last"] = 1.0
 		"ditch":
 			var pd := Vector3(-34.5, 0, -3)
-			var dig := pd + Vector3(3.8, 0, 1.2)
-			var stand := dig + Vector3(0.0, 0, 1.0)
-			world_game_begin(stand, dig, dig + Vector3(2.2, 2.4, 3.6), dig + Vector3(-0.3, 0.4, 0))
+			var gap := pd + Vector3(3.0, 0, DITCH_GAP_Z)
+			var dig := gap + Vector3(1.1, 0, 0)
+			# 도랑 북쪽에 서서 카메라 쪽(남쪽)으로 흙을 퍼요. 도랑이 화면을 가로질러 잘 보여요
+			var stand := dig + Vector3(0.2, 0, -0.95)
+			world_game_begin(stand, dig + Vector3(0.2, 0, 0), dig + Vector3(0.6, 2.3, 3.1), dig + Vector3(-0.45, 0.35, -0.35))
 			if npcs.has("park"):
-				world_move(npcs["park"], dig + Vector3(-0.9, 0, 0.9), dig)
+				world_move(npcs["park"], dig + Vector3(-1.0, 0, -1.05), dig + Vector3(-1.0, 0, 0))
 			hold_tool("shovel")
+			world_hide(ditch_plug)
+			world_hide(ditch_open)
+			# 놀부가 막아 둔 흙: 파낼수록 낮아져요
+			var plug := Node3D.new()
+			world_node(plug)
+			plug.global_position = gap
+			kit_instance(plug, dirt_pile_mesh(), Vector3(0, -0.02, 0)).scale = Vector3(0.85, 1.0, 1.15)
+			w["plug"] = plug
+			# 파는 도랑 (깊이에 따라 다시 지어요)
+			var trench := Node3D.new()
+			world_node(trench)
+			trench.global_position = gap
+			w["trench"] = trench
+			w["trench_mi"] = kit_instance(trench, ditch_trench_mesh(0.0))
+			w["trench_d"] = 0.0
 			var pile := Node3D.new()
 			world_node(pile)
 			kit_instance(pile, dirt_pile_mesh(), Vector3(0, -0.04, 0))
-			pile.position = dig + Vector3(1.0, 0.0, -0.3)
+			pile.position = dig + Vector3(1.05, 0.0, -1.15)
 			pile.scale = Vector3(0.2, 0.2, 0.2)
 			w["pile"] = pile
-			var ch := MeshInstance3D.new()
-			var chm := BoxMesh.new()
-			chm.size = Vector3(1, 0.02, 0.5)
-			ch.mesh = chm
-			ch.material_override = water_material(2, Vector4(0, 0, 0.5, 0.25), Color(0.3, 0.42, 0.4), Color(0.45, 0.58, 0.5), Vector2(0.1, 0.0), 0.3)
-			world_node(ch)
-			w["channel"] = ch
+			# 물은 동쪽 끝에서 물꼬 쪽으로 차 들어와요
+			w["channel"] = world_node(ditch_water_node(trench) as Node3D)
+			(w["channel"] as Node3D).visible = false
 			w["dig"] = dig
 			w["pd"] = pd
 		"snake":
@@ -2273,6 +2286,7 @@ func villager_game_done(ok: bool, _good: bool, id: String) -> void:
 			(c as Node3D).visible = false
 	if ok:
 		finish_mischief(id)
+		update_ditch_spot()
 	else:
 		say([[v["name"], v["fail"]]], Callable())
 
@@ -3560,3 +3574,192 @@ func axe_rust_mesh() -> ArrayMesh:
 	var m := MeshKit.finish(st)
 	prop_mesh_cache["axe_rust"] = m
 	return m
+
+# ---------- 박 첨지 논 물꼬 (2026-12-01 사용자 요청): 둥근 논두렁, 삽, 파이는 도랑 ----------
+const DITCH_GAP_Z := 1.2      # 논 가운데에서 본 동쪽 두렁 물꼬 자리 (z)
+var ditch_plug: Node3D = null  # 놀부가 막아 둔 흙더미
+var ditch_open: Node3D = null  # 다 판 도랑과 흐르는 물
+
+# 논두렁: 모서리가 둥근 네모를 따라 흙을 둥글게 돋운 둑, 위에는 풀. 동쪽 물꼬 자리는 끊겨 있어요 (논 가운데 원점)
+func paddy_bank_mesh(hx: float, hz: float) -> ArrayMesh:
+	var st := MeshKit.begin()
+	var cr := 0.55
+	var loop := []
+	# 둥근 네모를 시계 반대 방향으로 0.1 간격 점으로
+	var corners := [Vector2(hx - cr, hz - cr), Vector2(-hx + cr, hz - cr), Vector2(-hx + cr, -hz + cr), Vector2(hx - cr, -hz + cr)]
+	for ci in 4:
+		var c: Vector2 = corners[ci]
+		var a0 := PI * 0.5 * ci
+		for k in 8:
+			var a := a0 + PI * 0.5 * k / 8.0
+			loop.append(Vector3(c.x + cos(a) * cr, 0, c.y + sin(a) * cr))
+		var nc: Vector2 = corners[(ci + 1) % 4]
+		var e := c + Vector2(cos(a0 + PI * 0.5), sin(a0 + PI * 0.5)) * cr
+		var e2 := nc + Vector2(cos(a0 + PI * 0.5), sin(a0 + PI * 0.5)) * cr
+		var n := int(e.distance_to(e2) / 0.12)
+		for k in n:
+			var q := e.lerp(e2, float(k) / n)
+			loop.append(Vector3(q.x, 0, q.y))
+	# 물꼬 자리 (동쪽 변, z = DITCH_GAP_Z) 를 빼고 그 바로 뒤에서 시작하는 열린 길로
+	var gap := []
+	for i in loop.size():
+		var p: Vector3 = loop[i]
+		gap.append(p.x > hx - 0.05 and absf(p.z - DITCH_GAP_Z) < 0.38)
+	var start := 0
+	for i in loop.size():
+		if gap[i] and not gap[(i + 1) % loop.size()]:
+			start = (i + 1) % loop.size()
+	var path := []
+	for k in loop.size():
+		var i := (start + k) % loop.size()
+		if gap[i]:
+			break
+		path.append(loop[i])
+	var earth := Color(0.55, 0.43, 0.29)
+	var grass := Color(0.42, 0.56, 0.25)
+	var hw := 0.3
+	var h := 0.24
+	var prof := 10
+	var rows := []
+	var crows := []
+	for i in path.size():
+		var p: Vector3 = path[i]
+		var t := ((path[mini(i + 1, path.size() - 1)] as Vector3) - (path[maxi(i - 1, 0)] as Vector3)).normalized()
+		var side := t.cross(Vector3.UP).normalized()
+		# 물꼬 쪽 두 끝은 둥글게 내려앉아요
+		var endk := clampf(minf(float(i), float(path.size() - 1 - i)) / 3.0, 0.0, 1.0)
+		var hh := h * (0.35 + 0.65 * sqrt(endk)) * (1.0 + 0.08 * sin(i * 0.7))
+		var row := []
+		var crow := []
+		for k in prof + 1:
+			var a := PI * k / prof
+			var wob := 1.0 + 0.06 * sin(i * 1.3 + k)
+			row.append(p + side * cos(a) * hw * wob * (1.25 - 0.25 * endk) + Vector3.UP * sin(a) * hh)
+			var top := sin(a)
+			var g := clampf((top - 0.55) * 3.0 + 0.3 * sin(i * 2.1 + k * 0.9), 0.0, 1.0)
+			crow.append(earth.darkened(0.12 * (1.0 - top)).lerp(grass.lerp(grass.lightened(0.1), 0.5 + 0.5 * sin(i * 1.7)), g))
+		rows.append(row)
+		crows.append(crow)
+	for i in rows.size() - 1:
+		for k in prof:
+			MeshKit.quad(st, rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1], crows[i][k], crows[i + 1][k], crows[i + 1][k + 1], crows[i][k + 1])
+	# 두렁 위 풀 포기
+	var r := RandomNumberGenerator.new()
+	r.seed = 61
+	for i in range(2, path.size() - 2, 3):
+		var p: Vector3 = path[i] + Vector3(r.randf_range(-0.12, 0.12), h * 0.9, r.randf_range(-0.12, 0.12))
+		for q in 4:
+			var la := r.randf() * TAU
+			MeshKit.leaf(st, p, Vector3(cos(la) * 0.45, 1.0, sin(la) * 0.45), Vector3(-sin(la), 0, cos(la)), r.randf_range(0.14, 0.26), 0.02, grass.lerp(Color(0.55, 0.62, 0.3), r.randf()), 0.3, "long")
+	return MeshKit.finish(st)
+
+# 파고 있는 도랑: 젖은 흙바닥, 깎인 벽, 양옆에 퍼 올린 흙두둑. depth 0~1 (파인 정도), x 0 → DITCH_LEN (서쪽 물꼬 → 동쪽)
+func ditch_trench_mesh(depth: float) -> ArrayMesh:
+	var st := MeshKit.begin()
+	var wet := Color(0.26, 0.19, 0.13)
+	var cut := Color(0.4, 0.3, 0.2)
+	var dry := Color(0.52, 0.41, 0.28)
+	var nx := 24
+	var zs := [-0.62, -0.48, -0.36, -0.27, -0.2, -0.12, 0.0, 0.12, 0.2, 0.27, 0.36, 0.48, 0.62]
+	var grid := []
+	var cols := []
+	for i in nx + 1:
+		var x := DITCH_LEN * i / nx
+		# 동쪽 끝은 아직 덜 파여 얕게 끝나요
+		var endk := clampf((DITCH_LEN - x) / 0.5, 0.0, 1.0)
+		var dd := depth * endk
+		var row := []
+		var crow := []
+		for z in zs:
+			var az := absf(float(z))
+			var y := 0.0
+			var col := dry
+			if az <= 0.2:
+				# 바닥: 가운데가 가장 낮고 젖은 빛
+				y = 0.012 + 0.02 * (az / 0.2)
+				col = cut.lerp(wet, dd * (1.0 - az / 0.25))
+			elif az <= 0.27:
+				# 깎인 벽
+				var k := (az - 0.2) / 0.07
+				y = 0.032 + (0.06 + 0.12 * dd) * k
+				col = cut.lerp(dry, k * 0.4)
+			else:
+				# 퍼 올린 흙두둑: 파일수록 높고 넓어져요
+				var k2 := clampf((az - 0.27) / (0.35 * (0.5 + 0.5 * dd)), 0.0, 1.0)
+				y = (0.06 + 0.12 * dd) * cos(k2 * PI * 0.5) * (1.0 + 0.12 * sin(x * 9.0 + float(z) * 20.0))
+				col = dry.lerp(cut, 0.3 * sin(x * 13.0 + float(z) * 7.0))
+			row.append(Vector3(x, y + 0.004, float(z) * (1.0 if az <= 0.27 else (0.5 + 0.5 * dd) + 0.5 * (1.0 - (0.5 + 0.5 * dd)))))
+			crow.append(col)
+		grid.append(row)
+		cols.append(crow)
+	for i in nx:
+		for k in zs.size() - 1:
+			MeshKit.quad(st, grid[i][k], grid[i][k + 1], grid[i + 1][k + 1], grid[i + 1][k], cols[i][k], cols[i][k + 1], cols[i + 1][k + 1], cols[i + 1][k])
+	# 두둑 위 흙덩이
+	var r := RandomNumberGenerator.new()
+	r.seed = 88
+	var n := int(4 + depth * 14)
+	for q in n:
+		var x := r.randf_range(0.1, DITCH_LEN - 0.3)
+		var z := (0.33 + r.randf() * 0.12) * (1.0 if q % 2 == 0 else -1.0)
+		var sz := r.randf_range(0.03, 0.06)
+		MeshKit.ball(st, Vector3(x, 0.05 + 0.12 * depth, z), Vector3(sz, sz * 0.7, sz * 0.8), dry.lerp(wet, r.randf() * 0.5), 5, 3, Basis.from_euler(Vector3(r.randf(), r.randf() * TAU, r.randf())))
+	return MeshKit.finish(st)
+
+# 도랑 안을 흐르는 물: 너비 0.34, 길이 1 (x 방향으로 늘려 써요)
+func ditch_water_node(parent: Node3D) -> MeshInstance3D:
+	var ch := MeshInstance3D.new()
+	var chm := BoxMesh.new()
+	chm.size = Vector3(1, 0.02, 0.34)
+	ch.mesh = chm
+	ch.material_override = water_material(2, Vector4(0, 0, 0.5, 0.17), Color(0.3, 0.42, 0.4), Color(0.45, 0.58, 0.5), Vector2(-0.3, 0.0), 0.3)
+	ch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ch)
+	return ch
+
+# 물꼬 자리의 흙더미(놀부가 막아 둔 것)와 다 판 도랑. 박 첨지 일을 끝냈으면 도랑으로 물이 흘러요
+func make_ditch_spot(pd: Vector3, hx: float) -> void:
+	var gap := pd + Vector3(hx, 0, DITCH_GAP_Z)
+	ditch_plug = Node3D.new()
+	add_child(ditch_plug)
+	ditch_plug.position = gap
+	var pm := kit_instance(ditch_plug, dirt_pile_mesh(), Vector3(0, -0.02, 0))
+	pm.scale = Vector3(0.85, 1.0, 1.15)
+	ditch_open = Node3D.new()
+	add_child(ditch_open)
+	ditch_open.position = gap
+	kit_instance(ditch_open, ditch_trench_mesh(1.0))
+	var wt := ditch_water_node(ditch_open)
+	wt.position = Vector3(DITCH_LEN * 0.5 - 0.15, 0.04, 0)
+	wt.scale = Vector3(DITCH_LEN + 0.3, 1, 1)
+	(wt.material_override as ShaderMaterial).set_shader_parameter("area", Vector4(gap.x + wt.position.x, gap.z, (DITCH_LEN + 0.3) / 2.0, 0.17))
+	update_ditch_spot()
+
+func update_ditch_spot() -> void:
+	if ditch_plug == null:
+		return
+	var done: bool = mischief.get("park", 0) == 2
+	ditch_plug.visible = not done
+	ditch_open.visible = done
+
+# 삽질 한 번마다 흙덩이 하나가 포물선을 그리며 흙더미로 날아가요
+func ditch_toss() -> void:
+	var dig: Vector3 = w["dig"]
+	var pile: Node3D = w["pile"]
+	var clod := Node3D.new()
+	world_node(clod)
+	var st := MeshKit.begin()
+	MeshKit.ball(st, Vector3.ZERO, Vector3(0.09, 0.06, 0.08), Color(0.36, 0.26, 0.17), 6, 4)
+	MeshKit.ball(st, Vector3(0.05, 0.03, 0.02), Vector3(0.05, 0.04, 0.05), Color(0.42, 0.31, 0.2), 5, 3)
+	kit_instance(clod, MeshKit.finish(st))
+	var a := dig + Vector3(rng.randf_range(-0.3, 0.3), 0.15, 0)
+	var b := pile.global_position + Vector3(rng.randf_range(-0.15, 0.15), 0.2, rng.randf_range(-0.1, 0.1))
+	clod.global_position = a
+	var tw := create_tween()
+	tw.tween_method(func(u: float):
+		if is_instance_valid(clod):
+			clod.global_position = a.lerp(b, u) + Vector3(0, sin(u * PI) * 0.7, 0)
+			clod.rotation = Vector3(u * 6.0, u * 3.0, 0), 0.0, 1.0, 0.45)
+	tw.tween_callback(func():
+		if is_instance_valid(clod):
+			clod.visible = false)

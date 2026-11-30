@@ -8176,6 +8176,8 @@ func scene_update(delta: float) -> void:
 						var dig: Vector3 = w["dig"]
 						burst3d(dig + Vector3(0, 0.1, 0), Color(0.45, 0.33, 0.22), 10)
 						cam_kick = 0.1
+						if has_method("ditch_toss"):
+							call("ditch_toss")
 			if scene == "saw":
 				var gp: Vector3 = w["gp"]
 				var rad: float = w["rad"]
@@ -8192,12 +8194,22 @@ func scene_update(delta: float) -> void:
 				var pile: Node3D = w["pile"]
 				var s2 := 0.2 + mg_progress * 0.9
 				pile.scale = Vector3(s2, s2, s2)
+				# 도랑이 점점 깊게 파이고, 막아 둔 흙이 낮아지고, 끝 무렵 물이 흘러 들어와요
+				if w.has("trench_mi") and absf(mg_progress - float(w["trench_d"])) > 0.04:
+					w["trench_d"] = mg_progress
+					(w["trench_mi"] as MeshInstance3D).mesh = call("ditch_trench_mesh", mg_progress)
+				if w.has("plug"):
+					(w["plug"] as Node3D).scale = Vector3(1, maxf(0.04, 1.0 - mg_progress * 1.15), 1)
 				var ch2: MeshInstance3D = w["channel"]
-				var dig: Vector3 = w["dig"]
-				var pd: Vector3 = w["pd"]
-				var len := 0.2 + mg_progress * 3.0
-				ch2.position = dig + Vector3(-len / 2.0, 0.03, 0)
+				var flow := clampf((mg_progress - 0.55) / 0.45, 0.0, 1.0)
+				ch2.visible = flow > 0.0
+				var dl: float = DITCH_LEN
+				var len := maxf(0.05, flow * (dl + 0.3))
+				ch2.position = Vector3(dl - len / 2.0, 0.04, 0)
 				ch2.scale = Vector3(len, 1, 1)
+				# 물 셰이더는 세계 좌표로 물 자리를 알아야 보여요
+				var wc := ch2.global_position
+				(ch2.material_override as ShaderMaterial).set_shader_parameter("area", Vector4(wc.x, wc.z, len / 2.0, 0.17))
 				if npcs.has("park"):
 					var pk: Node3D = npcs["park"]
 					for c2 in pk.get_children():
@@ -10030,14 +10042,66 @@ func world_node(n: Node3D) -> Node3D:
 	mg_nodes.append(n)
 	return n
 
+const DITCH_LEN := 2.3   # 박 첨지 논: 두렁 물꼬에서 동쪽으로 파는 도랑 길이
+
+# 삽: 끝이 둥글게 뾰족하고 오목한 쇠 날, 날을 감싼 목, 긴 나무 자루와 T자 손잡이 (자루 끝 y=0, 날 끝 y=1.48)
+func shovel_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("shovel"):
+		return prop_mesh_cache["shovel"]
+	var st := MeshKit.begin()
+	var wood := Color(0.6, 0.43, 0.25)
+	var steel := Color(0.5, 0.52, 0.55)
+	MeshKit.tube(st, Vector3(0, 0.0, 0), Vector3(0, 1.04, 0), 0.026, 0.03, wood, 10, wood.darkened(0.12))
+	# T자 손잡이
+	MeshKit.tube(st, Vector3(-0.075, 0.0, 0), Vector3(0.075, 0.0, 0), 0.022, 0.022, wood.darkened(0.08), 8)
+	MeshKit.tube(st, Vector3(0, -0.02, 0), Vector3(0, 0.03, 0), 0.034, 0.03, wood.darkened(0.2), 8)
+	# 날을 잡아 주는 쇠 목
+	MeshKit.tube(st, Vector3(0, 0.98, 0), Vector3(0, 1.17, 0.012), 0.033, 0.05, steel.darkened(0.15), 10)
+	# 날: 오목하게 휜 판 두 겹 (앞면 +z 쪽이 흙을 뜨는 면)
+	var nu := 10
+	var nv := 12
+	var grid := []
+	for j in nv + 1:
+		var v := float(j) / nv
+		var hw := 0.125 if v < 0.55 else 0.125 * (1.0 - pow((v - 0.55) / 0.45, 1.7))
+		hw = maxf(hw, 0.006)
+		var row := []
+		for i in nu + 1:
+			var u := lerpf(-1.0, 1.0, float(i) / nu)
+			row.append(Vector3(u * hw, 1.15 + v * 0.34, 0.03 * u * u - 0.01 + 0.012 * v))
+		grid.append(row)
+	for side in [1.0, -1.0]:
+		for j in nv:
+			for i in nu:
+				var v := float(j) / nv
+				var col := steel.lightened(0.12 if side > 0 else 0.0)
+				if side > 0 and v > 0.55:
+					col = col.lerp(Color(0.45, 0.33, 0.22), clampf((v - 0.6) * 2.0, 0.0, 0.5))
+				if i == 0 or i == nu - 1 or j == nv - 1:
+					col = col.lightened(0.15)
+				var o := Vector3(0, 0, 0.004 * side)
+				var a: Vector3 = grid[j][i] + o
+				var b: Vector3 = grid[j + 1][i] + o
+				var c: Vector3 = grid[j + 1][i + 1] + o
+				var d: Vector3 = grid[j][i + 1] + o
+				if side > 0:
+					MeshKit.quad(st, a, b, c, d, col, col, col, col)
+				else:
+					MeshKit.quad(st, a, d, c, b, col, col, col, col)
+	# 날 윗단: 발을 딛는 접힌 턱
+	MeshKit.tube(st, Vector3(-0.125, 1.15, 0.02), Vector3(0.125, 1.15, 0.02), 0.012, 0.012, steel.darkened(0.1), 6)
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["shovel"] = m
+	return m
+
 func hold_tool(kind: String) -> void:
 	drop_tool()
 	tool_kind = kind
 	tool_node = MeshInstance3D.new()
 	var root := Node3D.new()
 	if kind == "shovel":
-		add_mcyl(root, wood_mat, 0.03, 0.035, 1.2, Vector3(0, 0.6, 0))
-		add_mbox(root, make_color(Color(0.5, 0.52, 0.56)), Vector3(0.24, 0.3, 0.03), Vector3(0, 1.3, 0))
+		# 둥글게 뾰족한 오목 날, 쇠 목, 긴 자루와 T자 손잡이 (한 덩어리 입체)
+		kit_instance(root, shovel_mesh())
 	elif kind == "stick":
 		add_mcyl(root, make_color(Color(0.6, 0.45, 0.25)), 0.025, 0.035, 1.1, Vector3(0, 0.55, 0))
 		add_blobs(root, [[Vector3(0, 1.12, 0), Vector3(0.22, 0.3, 0.22), Color(0.85, 0.72, 0.45)]], thatch_blob_mat)
