@@ -395,6 +395,8 @@ func make_village() -> void:
 	# 품팔이 터
 	var well := make_spot(Vector3(4, 0, -3), "job", "water", tr("우물"), true)
 	make_well_visual(well)
+	# 우물가 물항아리: 길어 온 물이 차오르는 게 보여요 (2026-12-02)
+	make_well_jar(well, Vector3(-1.3, 0, 1.5), 0.25)
 	add_solid(Vector3(4, 0.45, -3), Vector3(1.4, 0.9, 1.4), Color(0, 0, 0, 0))
 	var straw := make_spot(Vector3(-17.5, 0, 8.5), "job", "shoes", tr("짚더미"), true)
 	make_haystack_visual(straw)
@@ -684,9 +686,12 @@ func start_well3d() -> void:
 	var bk := Node3D.new()
 	bk.position = p + Vector3(0.2, WELL_TOP, 0)
 	world_node(bk)
-	add_mcyl(bk, wood_mat, 0.17, 0.14, 0.26, Vector3(0, -0.13, 0))
-	add_mcyl(bk, make_color(Color(0.3, 0.22, 0.14)), 0.175, 0.175, 0.03, Vector3(0, -0.02, 0))
-	var wtr := add_mcyl(bk, water_material(1, Vector4(0, 0, 0.15, 0.15), Color(0.2, 0.45, 0.6), Color(0.45, 0.7, 0.8), Vector2.ZERO, 0.0), 0.15, 0.15, 0.01, Vector3(0, -0.24, 0))
+	# 나무쪽 두레박 (줄은 손잡이 꼭대기에 매요)
+	kit_instance(bk, durebak_mesh())
+	var wtr := add_mcyl(bk, water_material(1, Vector4(0, 0, 0.15, 0.15), Color(0.2, 0.45, 0.6), Color(0.45, 0.7, 0.8), Vector2.ZERO, 0.0), 0.14, 0.14, 0.01, Vector3(0, -0.3, 0))
+	# 물항아리는 비우고 시작해요. 한 동이씩 부을 때마다 차올라요
+	set_well_jar_level(well, 0.05)
+	w["jar_shown"] = 0.05
 	w["bucket"] = bk
 	w["water_disc"] = wtr
 	var rope := MeshInstance3D.new()
@@ -754,7 +759,12 @@ func update_well3d(delta: float) -> void:
 				sfx("good")
 				shake(4)
 				var bp := (w["bucket"] as Node3D).global_position
-				splash3d(bp + Vector3(0.4, -0.3, 0.5))
+				# 물항아리에 쏴아 붓기: 항아리 입에서 물이 튀고 물높이가 차올라요
+				if (w["well"] as Node3D).has_meta("jar"):
+					var jp := ((w["well"] as Node3D).get_meta("jar") as Node3D).global_position
+					splash3d(jp + Vector3(0, 0.8, 0))
+				else:
+					splash3d(bp + Vector3(0.4, -0.3, 0.5))
 				float_text(tr("물 한 동이!") if got >= 0.85 else tr("조금 쏟았어요"), cam.unproject_position(bp), Color(0.8, 0.95, 1.0), 1.2)
 			w["water"] = 0.0
 			w["state"] = "lower"
@@ -769,7 +779,11 @@ func update_well3d(delta: float) -> void:
 	bk.global_position = Vector3(pul.x + sin(swing) * 0.15, (w["well"] as Node3D).position.y + y, pul.z)
 	bk.rotation.z = swing
 	(w["water_disc"] as Node3D).visible = float(w["water"]) > 0.02
-	(w["water_disc"] as Node3D).position.y = -0.24 + float(w["water"]) * 0.2
+	(w["water_disc"] as Node3D).position.y = -0.3 + float(w["water"]) * 0.17
+	# 물항아리 물높이가 길은 만큼 천천히 따라 차올라요
+	var jar_to := 0.05 + 0.93 * minf(float(w["fill"]), 1.0)
+	w["jar_shown"] = move_toward(float(w.get("jar_shown", 0.05)), jar_to, delta * 0.6)
+	set_well_jar_level(w["well"], float(w["jar_shown"]))
 	var rope: MeshInstance3D = w["rope"]
 	var top := pul
 	var bot := bk.global_position
@@ -2408,6 +2422,9 @@ func job_done(ok: bool, good: bool) -> void:
 		say([["", tr("일을 망쳐서 품삯을 받지 못했다. 다시 해 보자.")]], Callable())
 		return
 	var id := cur_job if cur_job != "" else "shoes"
+	if id == "water":
+		# 물항아리가 찰랑찰랑 가득 찬 채로 우물가에 남아요
+		set_well_jar_level(job_spot("water"), 0.98)
 	var lv0 := job_level(id)
 	job_counts[id] = int(job_counts.get(id, 0)) + 1
 	var lv := job_level(id)
@@ -3101,55 +3118,6 @@ func arrive_from(from: String) -> void:
 
 # ---------- 동그라미 고치기 흥부네 2 (2026-12-01): 감·까치·바구니, 흙 반죽·흙손, 물꼬 흙더미, 쌀가마니·금은보화, 도끼 녹 ----------
 
-# 감 몸통: 위아래가 살짝 눌리고 네 쪽으로 각진 단감 (지름 약 0.45, 가운데 원점). 색은 재질로 입혀요(흰 바탕 명암만)
-func persimmon_body_mesh() -> ArrayMesh:
-	if prop_mesh_cache.has("persimmon_body"):
-		return prop_mesh_cache["persimmon_body"]
-	var st := MeshKit.begin()
-	var ctrl := [
-		[-0.19, 0.0, 0.015, 0.015],
-		[-0.178, 0.0, 0.11, 0.11],
-		[-0.13, 0.0, 0.198, 0.198],
-		[-0.03, 0.0, 0.226, 0.226],
-		[0.07, 0.0, 0.218, 0.218],
-		[0.13, 0.0, 0.178, 0.178],
-		[0.162, 0.0, 0.1, 0.1],
-		[0.158, 0.0, 0.02, 0.02],
-	]
-	var rings := smooth_rings(ctrl, 4, false)
-	var colf := func(t: float, a: float) -> Color:
-		var groove := maxf(0.0, -cos(a * 4.0))
-		var k := Color(1, 1, 1).darkened(0.2 * clampf(0.4 - t, 0.0, 0.4) / 0.4)
-		k = k.darkened(groove * 0.08 * sin(PI * t))
-		# 햇빛 받은 윗볼은 조금 밝게, 꼭지 둘레는 살짝 짙게
-		k = k.lightened(0.12 * clampf(sin(a + 0.6) * (t - 0.4) * 2.0, 0.0, 1.0))
-		if t > 0.9:
-			k = k.darkened(0.12)
-		return k
-	var radf := func(t: float, a: float) -> float:
-		return 1.0 + 0.035 * cos(a * 4.0) * sin(PI * t)
-	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 32, colf, radf)
-	var m := MeshKit.finish(st)
-	prop_mesh_cache["persimmon_body"] = m
-	return m
-
-# 감 꼭지: 네 장의 넓은 꽃받침과 짧고 굵은 꼭지
-func persimmon_cap_mesh() -> ArrayMesh:
-	if prop_mesh_cache.has("persimmon_cap"):
-		return prop_mesh_cache["persimmon_cap"]
-	var st := MeshKit.begin()
-	var top := Vector3(0, 0.152, 0)
-	var g := Color(0.3, 0.38, 0.16)
-	for i in 4:
-		var a := TAU * i / 4.0 + 0.4
-		var out := Vector3(cos(a), 0.05, sin(a))
-		MeshKit.leaf(st, top, out, Vector3(-sin(a), 0, cos(a)), 0.12, 0.1, g.lerp(Color(0.42, 0.32, 0.16), 0.3 * (i % 2)), -0.12, "oval")
-	MeshKit.tube(st, top + Vector3(0, -0.01, 0), top + Vector3(0, 0.012, 0), 0.04, 0.04, g.darkened(0.15), 4)
-	MeshKit.tube(st, top + Vector3(0, 0.012, 0), top + Vector3(0.01, 0.06, 0.005), 0.013, 0.01, Color(0.36, 0.26, 0.14), 6)
-	var m := MeshKit.finish(st)
-	prop_mesh_cache["persimmon_cap"] = m
-	return m
-
 # 감 한 알 노드: 몸통 재질 색을 바꿔 풋감 → 홍시로 익어 가요 (meta "tint")
 func gam_fruit_node(tint: Color) -> Node3D:
 	var n := Node3D.new()
@@ -3224,92 +3192,6 @@ func magpie_mesh() -> ArrayMesh:
 		MeshKit.leaf(st, Vector3(sx2, 0.01, -0.15), Vector3(sx2 * 2.0, 0.14, -1.0), Vector3(1, 0, 0), len2, 0.07, Color(0.06, 0.2, 0.22).lerp(blue, 0.5 * absf(k - 1)), 0.05, "long")
 	var m := MeshKit.finish(st)
 	prop_mesh_cache["magpie"] = m
-	return m
-
-# 대오리 바구니: 아래가 좁은 사발 모양, 날과 씨를 엇갈려 엮은 무늬, 굵게 감은 테두리 (바닥 y=0, 높이 0.3)
-func basket_mesh() -> ArrayMesh:
-	if prop_mesh_cache.has("basket"):
-		return prop_mesh_cache["basket"]
-	var st := MeshKit.begin()
-	var light := Color(0.82, 0.68, 0.42)
-	var dark := Color(0.6, 0.46, 0.26)
-	var ctrl := [
-		[0.0, 0.0, 0.2, 0.2],
-		[0.03, 0.0, 0.235, 0.235],
-		[0.15, 0.0, 0.3, 0.3],
-		[0.3, 0.0, 0.34, 0.34],
-	]
-	var rings := smooth_rings(ctrl, 5, false)
-	var colf := func(t: float, a: float) -> Color:
-		var col_i := int(floor(a / TAU * 36.0))
-		var row_i := int(floor(t * 9.0))
-		var k := light if (col_i + row_i) % 2 == 0 else dark
-		return k.darkened(0.15 * (1.0 - t))
-	var radf := func(t: float, a: float) -> float:
-		var col_i := int(floor(a / TAU * 36.0))
-		var row_i := int(floor(t * 9.0))
-		return 1.0 + (0.018 if (col_i + row_i) % 2 == 0 else 0.0)
-	kit_loft(st, rings, Vector3(0, 0, 1), Vector3(1, 0, 0), 72, colf, radf, false)
-	# 안쪽 벽 (조금 작게, 어둡게) 과 바닥
-	var inner := []
-	for rg in rings:
-		inner.append([(rg[0] as Vector3) + Vector3(0, 0.012, 0), float(rg[1]) * 0.95, float(rg[2]) * 0.95])
-	kit_loft(st, inner, Vector3(0, 0, 1), Vector3(1, 0, 0), 36, func(t: float, a: float) -> Color: return dark.darkened(0.25 - 0.15 * t), Callable(), false)
-	var pts := []
-	for i in 37:
-		var a := TAU * i / 36.0
-		pts.append(Vector3(cos(a) * 0.2, 0.015, sin(a) * 0.2))
-	MeshKit.fan(st, Vector3(0, 0.015, 0), pts, dark.darkened(0.3), dark.darkened(0.2))
-	# 굵게 감은 테두리
-	var n := 40
-	for i in n:
-		var a0 := TAU * i / n
-		var a1 := TAU * (i + 1) / n
-		var c := dark.darkened(0.1) if i % 2 == 0 else light.darkened(0.05)
-		MeshKit.tube(st, Vector3(cos(a0) * 0.35, 0.3, sin(a0) * 0.35), Vector3(cos(a1) * 0.35, 0.3, sin(a1) * 0.35), 0.026, 0.026, c, 6)
-	var m := MeshKit.finish(st)
-	prop_mesh_cache["basket"] = m
-	return m
-
-# 흙 반죽 한 덩이를 독에 펴 바른 자국 (앞면 +z, 가로 0.34 세로 0.5, 흙손으로 문지른 결)
-func clay_patch_mesh() -> ArrayMesh:
-	if prop_mesh_cache.has("clay_patch"):
-		return prop_mesh_cache["clay_patch"]
-	var st := MeshKit.begin()
-	var clay := Color(0.6, 0.43, 0.28)
-	var wet := Color(0.42, 0.29, 0.19)
-	var seg := 28
-	var nr := 6
-	var pts := []
-	var cols := []
-	for j in nr + 1:
-		var s := float(j) / nr
-		var row := []
-		var crow := []
-		for i in seg + 1:
-			var a := TAU * i / seg
-			var edge := 1.0 + 0.13 * sin(a * 3.0 + 1.0) + 0.07 * sin(a * 7.0 + 0.4)
-			var x := cos(a) * 0.17 * edge * s
-			var y := sin(a) * 0.25 * edge * s
-			# 가운데가 도톰하고 흙손이 지나간 비스듬한 결
-			var z := 0.03 * (1.0 - s * s) + 0.004 * sin(x * 50.0 + y * 30.0) * (1.0 - s)
-			row.append(Vector3(x, y, z))
-			var stroke := 0.5 + 0.5 * sin(x * 45.0 + y * 28.0)
-			crow.append(clay.lerp(clay.lightened(0.14), stroke * (1.0 - s)).lerp(wet, s * s))
-		pts.append(row)
-		cols.append(crow)
-	for j in nr:
-		for i in seg:
-			MeshKit.quad(st, pts[j][i], pts[j + 1][i], pts[j + 1][i + 1], pts[j][i + 1], cols[j][i], cols[j + 1][i], cols[j + 1][i + 1], cols[j][i + 1])
-	# 가장자리에 밀려 붙은 흙 부스러기
-	var r := RandomNumberGenerator.new()
-	r.seed = 21
-	for k in 7:
-		var a := r.randf() * TAU
-		var p := Vector3(cos(a) * 0.19, sin(a) * 0.27, 0.006)
-		MeshKit.ball(st, p, Vector3(0.018, 0.014, 0.01) * r.randf_range(0.7, 1.3), wet.lightened(0.05), 5, 3)
-	var m := MeshKit.finish(st)
-	prop_mesh_cache["clay_patch"] = m
 	return m
 
 # 흙손: 끝이 둥근 얇은 쇠 날, 휘어 올라간 목, 날과 나란한 나무 손잡이 (날은 xz 평면, 가운데 원점)
