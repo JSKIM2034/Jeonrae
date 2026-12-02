@@ -7506,7 +7506,7 @@ func make_settings_ui() -> void:
 	var hx := 0.06
 	for hk in ["hero", "hero_girl"]:
 		var hb := Button.new()
-		hb.text = tr("남자아이") if hk == "hero" else tr("여자아이")
+		hb.text = tr("남자") if hk == "hero" else tr("여자")
 		page.add_child(hb)
 		place(hb, hx, 0.525, hx + 0.42, 0.615)
 		var kind: String = hk
@@ -7565,7 +7565,7 @@ func make_hero_choice_ui() -> void:
 	var x := 0.06
 	for hk in ["hero", "hero_girl"]:
 		var b := Button.new()
-		b.text = tr("남자아이") if hk == "hero" else tr("여자아이")
+		b.text = tr("남자") if hk == "hero" else tr("여자")
 		page.add_child(b)
 		place(b, x, 0.26, x + 0.42, 0.5)
 		var kind: String = hk
