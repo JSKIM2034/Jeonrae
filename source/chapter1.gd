@@ -335,6 +335,7 @@ func make_world() -> void:
 	# 숲 바닥, 개울, 다리, 길
 	make_creek()
 	make_creek_spot()
+	make_mat_spots_ch1()
 	add_box(self, Color(0.55, 0.4, 0.25), Vector3(3, 0.2, 4), Vector3(-2, 0.1, -15.5)).material_override = plank_mat
 	# 개울은 다리로만 건널 수 있어요 (점프로도 못 넘는 보이지 않는 벽, 다리 자리만 비워 둠)
 	var creek_left_len := (-3.5) - (-MAP_HALF)
@@ -4100,3 +4101,10 @@ func lift_draw(ci: Control, W: float, H: float) -> void:
 	ci.draw_string(font, Vector2(gx - font_size * 1.5, gy - font_size * 0.5), tr("통 속 물"), HORIZONTAL_ALIGNMENT_CENTER, gw + font_size * 3.0, int(font_size * 0.8), paper)
 	var hint := tr("화면을 누르고 있다가 초록 칸에서 손을 떼요") if is_touch_device() else tr("마우스를 누르고 있다가 초록 칸에서 떼요")
 	ci.draw_string(font, Vector2(0, H * 0.8), hint, HORIZONTAL_ALIGNMENT_CENTER, W, int(font_size * 0.8), paper)
+
+# ---------- 내 집 고치기 재료 자리 (2026-12-02, docs/house_plan.md): 볏짚 가리, 개울가 진흙밭 ----------
+func make_mat_spots_ch1() -> void:
+	# 짚더미(짚신 삼기) 옆에 따로 쌓아 둔 볏짚 가리
+	make_mat_spot(Vector3(-20.6, 0, 7.6), "straw", tr("볏짚 가리"))
+	var x := -27.0
+	make_mat_spot(Vector3(x, 0, creek_z(x) + creek_half(x) + 1.3), "clay", tr("개울가 진흙밭"))

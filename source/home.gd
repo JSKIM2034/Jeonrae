@@ -118,7 +118,7 @@ func build_chapter() -> void:
 	make_home_grass(r)
 	make_clouds(r)
 	add_ridge_ring(150.0, 40.0, 10.0, 24.0, Color(0.3, 0.5, 0.28), Color(0.42, 0.6, 0.36), 23)
-	make_room()
+	build_room()
 	make_tales()
 	make_npc("storyteller", tr("이야기꾼 할머니"), Color.WHITE, GRANNY_POS, 1.0, true)
 	npcs["storyteller"].rotation.y = -0.5
@@ -179,6 +179,11 @@ func update_guide() -> void:
 var guide_mat: ShaderMaterial
 
 func start_chapter() -> void:
+	# 저장된 집 단계는 지은 뒤에 읽혀요: 고친 집이면 몸채와 방을 다시 지어요
+	if house_stage > 1:
+		apply_house_stage()
+	update_moksu()
+	refresh_mat_piles()
 	update_lots()
 	set_time_of_day(0.9 if home_night else 0.0)
 	refill_pond_fish()
@@ -229,6 +234,52 @@ func paint_ground_splat() -> void:
 
 # 주인공 집: 처음엔 허름한 초가 (1장 흥부네처럼 낡고 기운 집)
 func make_my_house() -> void:
+	build_house_body()
+	var door := make_spot(HOUSE_POS + Vector3(0, 0, -2.6), "door", "in", "", true)
+	add_tag(door, tr("내 집"), 3.6)
+	make_mat_piles()
+
+# 단계에 맞는 집 몸채와 울타리 (집을 고치면 지우고 다시 지어요)
+var house_nodes: Array = []
+func build_house_body() -> void:
+	var c0 := get_child_count()
+	match house_stage:
+		1:
+			build_house_shabby()
+		_:
+			build_house_fixed()
+	house_nodes = get_children().slice(c0)
+
+# 2단계 고친 초가: 새 이엉을 얹은 노란 지붕, 흙을 새로 바른 벽, 반듯하게 세운 싸리 울타리
+func build_house_fixed() -> void:
+	var h := make_house(HOUSE_POS, Vector3(4.5, 2.8, 3.5), Color(0.95, 0.91, 0.82), Color(0.86, 0.72, 0.36), "thatch")
+	h.rotation.y = PI
+	var fence := []
+	for i in 16:
+		var x := -4.6 + i * 0.55
+		if x > -1.2 and x < 1.2:
+			continue
+		fence.append([Vector3(x, 0.5, HOUSE_POS.z - 3.6), Vector3(0.07, 1.0, 0.07), Color(0.6, 0.48, 0.32)])
+	for y in [0.35, 0.75]:
+		for side in [-1.0, 1.0]:
+			fence.append([Vector3(side * 2.9, y, HOUSE_POS.z - 3.6), Vector3(3.4, 0.05, 0.05), Color(0.55, 0.43, 0.28)])
+	add_blobs(self, fence)
+	# 새 지붕 위 박 두 덩이, 마당 꽃밭과 작은 장독
+	for gx in [-0.9, 0.8]:
+		var g := kit_instance(self, gourd_mesh(Color(0.86, 0.92, 0.7)), HOUSE_POS + Vector3(gx, 3.05, -1.15))
+		g.scale = Vector3.ONE * 0.75
+	var r := RandomNumberGenerator.new()
+	r.seed = 88
+	make_flowers(HOUSE_POS + Vector3(-3.0, 0, -2.2), r)
+	make_flowers(HOUSE_POS + Vector3(-2.2, 0, -2.6), r)
+	make_flowers(HOUSE_POS + Vector3(2.6, 0, -2.4), r)
+	var jars := StaticBody3D.new()
+	jars.position = HOUSE_POS + Vector3(3.0, 0, 0.8)
+	add_child(jars)
+	make_jar(jars, Vector3.ZERO, 0.7, Color(0.42, 0.26, 0.16))
+	make_jar(jars, Vector3(0.6, 0, 0.3), 0.55, Color(0.46, 0.28, 0.18))
+
+func build_house_shabby() -> void:
 	var h := make_house(HOUSE_POS, Vector3(4.5, 2.8, 3.5), Color(0.8, 0.74, 0.64), Color(0.6, 0.53, 0.38), "thatch")
 	make_hut_shabby(h)
 	h.rotation.y = PI
@@ -242,8 +293,6 @@ func make_my_house() -> void:
 		var x2 := 2.0 + i * 0.5
 		fence.append([Vector3(x2, 0.12, HOUSE_POS.z - 3.9 - i * 0.05), Vector3(0.07, 0.07, 0.9), Color(0.5, 0.4, 0.28), Vector3(0, 12.0 * i, 0)])
 	add_blobs(self, fence)
-	var door := make_spot(HOUSE_POS + Vector3(0, 0, -2.6), "door", "in", "", true)
-	add_tag(door, tr("내 집"), 3.6)
 
 func make_granny_house() -> void:
 	make_house(GRANNY_HOUSE, Vector3(4.5, 2.8, 3.5), Color(0.93, 0.89, 0.8), Color(0.74, 0.64, 0.42), "thatch")
@@ -575,6 +624,8 @@ func on_action() -> void:
 func talk_to(id: String) -> void:
 	if id == "storyteller":
 		talk_granny()
+	elif id == "moksu":
+		talk_moksu()
 
 func talk_granny() -> void:
 	var g := tr("이야기꾼 할머니")
@@ -798,6 +849,28 @@ func screen_tex() -> ImageTexture:
 			if Vector2(x - 15, y - 15).length() < 12:
 				img.set_pixel(85 + x, 40 + y, Color(0.86, 0.32, 0.28))
 	return tex_from(img)
+
+# 방을 지은 노드와 자리를 기억해 두었다가, 집을 고치면 고운 방으로 다시 지어요
+var room_nodes: Array = []
+var room_things: Array = []
+func build_room() -> void:
+	var c0 := get_child_count()
+	var t0 := things.size()
+	room_walls.clear()
+	make_room()
+	room_nodes = get_children().slice(c0)
+	room_things = things.slice(t0)
+
+func rebuild_room() -> void:
+	for n in room_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	var keep := []
+	for t in things:
+		if not room_things.has(t):
+			keep.append(t)
+	things = keep
+	build_room()
 
 func make_room() -> void:
 	var w := ROOM_SIZE.x
@@ -1418,3 +1491,145 @@ func net_done(ok: bool, _good: bool) -> void:
 	lines.append(["", tr("떠낸 물고기는 장터에 넘기고 다시 연못에 풀어 주었다.")])
 	save_book()
 	say(lines, Callable())
+
+# ---------- 내 집 고치기 (2026-12-02, docs/house_plan.md) ----------
+# 단계마다 필요한 것: 재료, 엽전, 모은 이야기 조각 수 (조각은 써서 없어지지 않아요)
+const HOUSE_STEPS := {
+	2: {"mats": {"straw": 12, "clay": 8}, "coins": 40, "pieces": 4},
+	3: {"mats": {"log": 10, "stone": 6, "straw": 10}, "coins": 120, "pieces": 10},
+	4: {"mats": {"mud": 12, "shell": 8, "log": 6}, "coins": 250, "pieces": 18},
+}
+const HOUSE_NAMES_KO := {1: "허름한 초가", 2: "고친 초가", 3: "넓은 초가", 4: "기와집"}
+const MOKSU_POS := Vector3(-3.4, 0, 9.6)
+const PILE_POS := Vector3(3.6, 0, 9.4)
+# 지금 만들어 둔 재료 자리 (나머지 마을 재료는 다음 작업)
+const MATS_READY := ["straw", "clay"]
+
+func apply_house_stage() -> void:
+	for n in house_nodes:
+		if is_instance_valid(n):
+			n.queue_free()
+	build_house_body()
+	rebuild_room()
+
+# 목수 영감: 흥부와 놀부를 끝내면 내 집 앞에 와 있어요
+func update_moksu() -> void:
+	if not tales.has("ch1"):
+		return
+	if npcs.has("moksu"):
+		return
+	make_npc("moksu", tr("목수 영감"), Color.WHITE, MOKSU_POS, 1.0, true)
+	npcs["moksu"].rotation.y = PI * 0.8
+	# 옆에 대패와 나무 받침
+	var hb := Node3D.new()
+	hb.position = MOKSU_POS + Vector3(1.0, 0, 0.4)
+	add_child(hb)
+	add_mbox(hb, plank_mat, Vector3(1.2, 0.12, 0.4), Vector3(0, 0.45, 0))
+	for sx in [-0.45, 0.45]:
+		add_mbox(hb, dark_wood_mat, Vector3(0.1, 0.45, 0.32), Vector3(sx, 0.22, 0))
+	add_mbox(hb, dark_wood_mat, Vector3(0.28, 0.08, 0.1), Vector3(0.2, 0.55, 0))
+
+func house_missing(stage: int) -> Array:
+	var need: Dictionary = HOUSE_STEPS[stage]
+	var out := []
+	for id in need["mats"]:
+		var have := mat_count(id)
+		var want := int(need["mats"][id])
+		if have < want:
+			out.append([MATS[id], have, want])
+	if coins < int(need["coins"]):
+		out.append([tr("엽전"), coins, int(need["coins"])])
+	var pc: int = tales_all_count()[0]
+	if pc < int(need["pieces"]):
+		out.append([tr("이야기 조각"), pc, int(need["pieces"])])
+	return out
+
+func talk_moksu() -> void:
+	var who := tr("목수 영감")
+	var next := house_stage + 1
+	if not HOUSE_STEPS.has(next):
+		say([[who, tr("허허, 이만하면 어디 내놔도 부끄럽지 않은 집이구먼.")]], Callable())
+		return
+	var need: Dictionary = HOUSE_STEPS[next]
+	for id in need["mats"]:
+		if not MATS_READY.has(id):
+			say([[who, tr("이다음은 집을 넓혀야 하는데, 고갯길 통나무와 주춧돌이 있어야 하네.")],
+				[who, tr("그 길은 아직 험하니 조금만 기다려 주게. 그동안 집에서 푹 쉬게나.")]], Callable())
+			return
+	var miss := house_missing(next)
+	var house_name := tr(HOUSE_NAMES_KO[next])
+	if miss.is_empty():
+		ask(who, tr("다 모였구먼! 이걸로 '%s'(으)로 고쳐 보세.\n(%s, 엽전 %d냥을 써요. 이야기 조각은 그대로 남아요)") % [house_name, need_text(need), int(need["coins"])], [tr("고쳐 주세요!"), tr("조금 있다가요")], func(i: int):
+			if i == 0:
+				start_house_work(next))
+		return
+	var lines := [[who, tr("나는 흥부네 박에서 나와 기와집을 지어 준 목수일세. 자네 집도 내가 손봐 주지.")]]
+	var parts := []
+	for m in miss:
+		parts.append("%s %d/%d" % [m[0], m[1], m[2]])
+	lines.append([who, tr("'%s'(으)로 고치려면 아직 이게 모자라네:\n%s") % [house_name, ", ".join(parts)]])
+	lines.append([who, tr("볏짚은 흥부네 짚더미 옆 볏짚 가리에서, 진흙은 개울가 진흙밭에서 모으면 되네.\n한 번 모은 자리는 다른 마을에 다녀오면 다시 쌓여 있지.")])
+	say(lines, Callable())
+
+func need_text(need: Dictionary) -> String:
+	var parts := []
+	for id in need["mats"]:
+		parts.append("%s %d" % [MATS[id], int(need["mats"][id])])
+	return ", ".join(parts)
+
+# 목수 놀이: 목수 영감 박자에 맞춰 뚝딱뚝딱 (새 이엉을 얹고 벽을 메워요)
+func start_house_work(stage: int) -> void:
+	start_game("rhythm", {"world": true, "art": "world", "title": tr("뚝딱뚝딱! 목수 영감 박자에 맞춰 톡!\n새 이엉을 얹고 벽을 메워요"), "goal": 10, "bpm": 92, "bad_ratio": 0.0, "note": tr("뚝"), "unit": tr("뚝딱")}, func(ok: bool, _good: bool):
+		house_work_done(ok, stage))
+	world_game_begin(HOUSE_POS + Vector3(2.2, 0, -5.0), HOUSE_POS, HOUSE_POS + Vector3(5.5, 3.6, -10.0), HOUSE_POS + Vector3(0, 1.4, 0), null)
+	hold_tool("mallet")
+
+func house_work_done(ok: bool, stage: int) -> void:
+	var who := tr("목수 영감")
+	if not ok:
+		say([[who, tr("허허, 박자가 좀 어긋났구먼. 숨 고르고 다시 해 보세.")]], Callable())
+		return
+	var need: Dictionary = HOUSE_STEPS[stage]
+	for id in need["mats"]:
+		mats[id] = mat_count(id) - int(need["mats"][id])
+	coins -= int(need["coins"])
+	shown_coins = coins
+	house_stage = stage
+	apply_house_stage()
+	refresh_mat_piles()
+	update_quest_text()
+	# 새 집이 쑥: 먼지와 뚝딱 소리
+	sfx("crack")
+	shake(14)
+	for k in 4:
+		burst3d(HOUSE_POS + Vector3(randf_range(-2.0, 2.0), randf_range(0.5, 2.5), randf_range(-1.5, 1.5)), Color(0.9, 0.82, 0.6), 16)
+	for n in house_nodes:
+		if n is Node3D:
+			pop3d(n, true)
+	save_progress()
+	say([[who, tr("다 됐네! 새 이엉을 얹고 벽도 말끔히 메웠지. 방도 들어가 보게나.")],
+		[tr("이야기꾼 할머니"), tr("어머나, 몰라보겠구나! 이제야 사람 사는 집 같구나.")],
+		["", tr("내 집이 '%s'(으)로 바뀌었어요!") % tr(HOUSE_NAMES_KO[stage])]], Callable())
+
+# 마당 재료 더미: 모은 만큼 볏짚단이 쌓이고 진흙 무더기가 커져요
+var pile_root: Node3D
+func make_mat_piles() -> void:
+	pile_root = Node3D.new()
+	pile_root.position = PILE_POS
+	add_child(pile_root)
+
+func refresh_mat_piles() -> void:
+	if pile_root == null:
+		return
+	for ch in pile_root.get_children():
+		ch.queue_free()
+	var straw := mini(mat_count("straw"), 14)
+	for i in straw:
+		var row := i / 5
+		var col := i % 5
+		var sh := kit_instance(pile_root, straw_sheaf_mesh(), Vector3(-0.6 + col * 0.3, row * 0.02, -0.4 + row * 0.3))
+		sh.rotation = Vector3(0, i * 1.3, ((i % 3) - 1) * 0.1)
+	var clay := mat_count("clay")
+	if clay > 0:
+		var heap := kit_instance(pile_root, mud_heap_mesh(), Vector3(1.3, 0, 0))
+		heap.scale = Vector3.ONE * (0.8 + minf(clay, 12) * 0.12)
