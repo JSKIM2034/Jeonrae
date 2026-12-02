@@ -3,6 +3,10 @@ var m
 var shots := OS.get_environment("SHOTS") == "1"
 func _ready() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://save.cfg"))
+	# 주인공을 이미 고른 저장으로 시작 (처음 켤 때 고르기 창이 뜨지 않게)
+	var _hero_cf := ConfigFile.new()
+	_hero_cf.set_value("ui", "hero", OS.get_environment("TEST_HERO") if OS.get_environment("TEST_HERO") != "" else "hero")
+	_hero_cf.save("user://save.cfg")
 	get_window().size = Vector2i(480, 854)
 	m = load("res://chapter3.tscn").instantiate()
 	add_child(m)
