@@ -234,6 +234,8 @@ func paint_ground_splat() -> void:
 
 # 주인공 집: 처음엔 허름한 초가 (1장 흥부네처럼 낡고 기운 집)
 func make_my_house() -> void:
+	# 넓은 초가(3단계)에 붙일 옆채 자리는 처음부터 풀을 비워 둬요
+	house_rects.append(Rect2(WING_POS.x - 2.0, WING_POS.z - 2.6, 4.0, 4.6))
 	build_house_body()
 	var door := make_spot(HOUSE_POS + Vector3(0, 0, -2.6), "door", "in", "", true)
 	add_tag(door, tr("내 집"), 3.6)
@@ -246,8 +248,10 @@ func build_house_body() -> void:
 	match house_stage:
 		1:
 			build_house_shabby()
-		_:
+		2:
 			build_house_fixed()
+		_:
+			build_house_wide()
 	house_nodes = get_children().slice(c0)
 
 # 2단계 고친 초가: 새 이엉을 얹은 노란 지붕, 흙을 새로 바른 벽, 반듯하게 세운 싸리 울타리
@@ -278,6 +282,44 @@ func build_house_fixed() -> void:
 	add_child(jars)
 	make_jar(jars, Vector3.ZERO, 0.7, Color(0.42, 0.26, 0.16))
 	make_jar(jars, Vector3(0.6, 0, 0.3), 0.55, Color(0.46, 0.28, 0.18))
+
+# 3단계 넓은 초가: 몸채를 두 칸 넓히고(툇마루도 길게), 동쪽에 방 한 칸 옆채, 통나무 울타리와 사립문, 장독대
+const WING_POS := Vector3(5.9, 0, 15.6)
+func build_house_wide() -> void:
+	var h := make_house(HOUSE_POS, Vector3(6.4, 3.0, 3.6), Color(0.96, 0.92, 0.83), Color(0.88, 0.74, 0.38), "thatch")
+	h.rotation.y = PI
+	var wing := make_house(WING_POS, Vector3(2.9, 2.6, 3.0), Color(0.95, 0.91, 0.82), Color(0.86, 0.72, 0.36), "thatch")
+	wing.rotation.y = PI
+	# 반듯한 통나무 울타리 (마당을 넓게 둘러요), 가운데 사립문 자리
+	var fence := []
+	var fz := HOUSE_POS.z - 4.4
+	var x := -6.2
+	while x <= 7.6:
+		if absf(x) > 1.3:
+			fence.append([Vector3(x, 0.55, fz), Vector3(0.09, 1.1, 0.09), Color(0.58, 0.45, 0.3)])
+		x += 0.55
+	for y in [0.4, 0.82]:
+		fence.append([Vector3(-3.75, y, fz), Vector3(4.9, 0.06, 0.06), Color(0.52, 0.4, 0.26)])
+		fence.append([Vector3(4.45, y, fz), Vector3(6.3, 0.06, 0.06), Color(0.52, 0.4, 0.26)])
+	add_blobs(self, fence)
+	# 사립문 기둥 둘 (위에 박 덩굴)
+	for gx in [-1.3, 1.3]:
+		add_mcyl(self, dark_wood_mat, 0.09, 0.1, 1.6, Vector3(gx, 0.8, fz))
+	for gx in [-0.9, 0.9, 0.2]:
+		var g := kit_instance(self, gourd_mesh(Color(0.86, 0.92, 0.7)), HOUSE_POS + Vector3(gx, 3.25, -1.1))
+		g.scale = Vector3.ONE * 0.75
+	var r := RandomNumberGenerator.new()
+	r.seed = 89
+	for fp in [Vector3(-3.4, 0, -2.4), Vector3(-2.4, 0, -2.8), Vector3(2.4, 0, -2.6), Vector3(-5.2, 0, -3.4)]:
+		make_flowers(HOUSE_POS + fp, r)
+	# 장독대: 돌 단 위에 크고 작은 독 다섯
+	var jars := StaticBody3D.new()
+	jars.position = HOUSE_POS + Vector3(-4.9, 0, 0.6)
+	add_child(jars)
+	add_blobs(jars, [[Vector3(0, 0.08, 0), Vector3(1.9, 0.16, 1.3), Color(0.72, 0.7, 0.66)]], stone_blob_mat, true)
+	var jc := [[Vector3(-0.5, 0.16, -0.25), 0.72], [Vector3(0.25, 0.16, -0.3), 0.62], [Vector3(-0.2, 0.16, 0.3), 0.5], [Vector3(0.55, 0.16, 0.3), 0.44], [Vector3(0.75, 0.16, -0.25), 0.4]]
+	for j in jc:
+		make_jar(jars, j[0], j[1], Color(0.42, 0.26, 0.16))
 
 func build_house_shabby() -> void:
 	var h := make_house(HOUSE_POS, Vector3(4.5, 2.8, 3.5), Color(0.8, 0.74, 0.64), Color(0.6, 0.53, 0.38), "thatch")
@@ -594,7 +636,7 @@ func action_text(t: Dictionary) -> String:
 	if t["kind"] == "net":
 		return tr("뜰채로 뜨기")
 	if t["kind"] == "room":
-		return {"bed": tr("잠자기"), "shelf": tr("이야기 책장 보기"), "chest": tr("살펴보기")}.get(t["id"], tr("살펴보기"))
+		return {"bed": tr("잠자기"), "shelf": tr("이야기 책장 보기"), "chest": tr("살펴보기"), "display": tr("선반 보기")}.get(t["id"], tr("살펴보기"))
 	return super.action_text(t)
 
 func on_action() -> void:
@@ -919,6 +961,8 @@ func make_room() -> void:
 		make_room_shabby(w, h, d)
 	else:
 		make_room_nice(w, h, d)
+	if house_stage >= 3:
+		make_room_wide(w, h, d)
 	# 문 (남쪽 벽 가운데, 안쪽에서 나가기)
 	add_door(room_walls[1][0], Vector3(0, 0.95 - h / 2.0, -0.09), 1.0, 1.9)
 	make_spot(ROOM_C + Vector3(0, 0, d / 2.0 - 0.7), "door", "out", "", true)
@@ -1107,6 +1151,142 @@ func make_room_nice(w: float, h: float, d: float) -> void:
 	add_round(rack, cloth.call(Color(0.35, 0.55, 0.7)), Vector3(0.7, 0.55, 0.05), 0.02, Vector3(-0.25, 1.62, 0))
 	add_round(rack, cloth.call(Color(0.9, 0.86, 0.75)), Vector3(0.5, 0.7, 0.05), 0.02, Vector3(0.35, 1.53, 0.02))
 
+# ---------- 넓은 초가 방 (3단계): 건넌방 미닫이와 모은 것을 올려 두는 선반 ----------
+# 선반 위: 도감 마을 칸을 다 채우면 물고기는 어탁 액자, 약초는 말리는 채반, 이야기 조각 묶음은 두루마리
+const SHELF_FISH := ["ch1_pond", "ch1_creek", "ch2_pool", "ch3_rock", "home_pond"]
+const SHELF_HERB := ["ch1", "ch2", "ch3", "home"]
+const SHELF_TALE := ["ch1", "ch2", "ch3", "home"]
+const SHELF_C := Vector3(-2.2, 0, -2.5)    # 방 북쪽 벽 왼편 기둥 사이 (ROOM_C 기준)
+
+func shelf_has(kind: String, place: String) -> bool:
+	match kind:
+		"fish":
+			return fish_reward if place == "ch1_pond" else book_rewards.has("fish_" + place)
+		"herb":
+			return herb_reward if place == "ch1" else book_rewards.has("herb_" + place)
+		_:
+			if place == "ch1":
+				return tale_count("ch1") >= tale_list("ch1").size()
+			return book_rewards.has("tale_" + place)
+
+func shelf_count(kind: String) -> int:
+	var n := 0
+	for pl in {"fish": SHELF_FISH, "herb": SHELF_HERB, "tale": SHELF_TALE}[kind]:
+		if shelf_has(kind, pl):
+			n += 1
+	return n
+
+# 그 자리에서 가장 큰 물고기 / 첫 약초
+func shelf_fish_kind(place: String) -> int:
+	var best := -1
+	for i in FISH.size():
+		if FISH[i]["place"] == place and (best < 0 or float(FISH[i]["len"]) > float(FISH[best]["len"])):
+			best = i
+	return maxi(best, 0)
+
+func shelf_herb_kind(place: String) -> int:
+	for i in HERBS.size():
+		if HERBS[i]["place"] == place:
+			return i
+	return 0
+
+var shelf_root: Node3D
+func make_room_wide(w: float, h: float, d: float) -> void:
+	# 동쪽 벽: 옆채 건넌방으로 가는 미닫이 (문살 두 짝, 문틀)
+	var east: Node3D = room_walls[3][0]
+	# (동쪽 벽 기둥 사이 가운데, 횃대 옆)
+	var dz0 := -0.12
+	for dz in [-0.2, 0.2]:
+		add_lattice(east, Vector3(-0.1, 1.0 - h / 2.0, dz0 + dz), 0.38, 1.8, -PI / 2.0)
+	add_mbox(east, dark_wood_mat, Vector3(0.06, 0.08, 0.9), Vector3(-0.11, 1.94 - h / 2.0, dz0))
+	for dz2 in [-0.43, 0.43]:
+		add_mbox(east, dark_wood_mat, Vector3(0.06, 1.9, 0.06), Vector3(-0.11, 0.97 - h / 2.0, dz0 + dz2))
+	# 선반: 벽에 단 긴 널판 두 단과 까치발
+	var spot := make_spot(ROOM_C + SHELF_C, "room", "display", "", true)
+	shelf_root = spot
+	for y in [0.95, 1.45]:
+		add_mbox(spot, wood_mat, Vector3(1.7, 0.05, 0.34), Vector3(0, y, 0))
+		for bx in [-0.68, 0.68]:
+			var br := add_mbox(spot, dark_wood_mat, Vector3(0.05, 0.26, 0.05), Vector3(bx, y - 0.12, -0.05))
+			br.rotation.x = -0.6
+	refresh_shelf()
+
+func refresh_shelf() -> void:
+	if shelf_root == null or not is_instance_valid(shelf_root):
+		return
+	for ch in shelf_root.get_children():
+		if ch.has_meta("shelf_item"):
+			ch.queue_free()
+	var ink := make_color(Color(0.16, 0.15, 0.16))
+	var paper := make_color(Color(0.95, 0.92, 0.84))
+	# 어탁 액자: 위 벽에 나란히 (한지에 먹으로 찍은 물고기, 검은 나무 테)
+	for i in SHELF_FISH.size():
+		var pl: String = SHELF_FISH[i]
+		if not shelf_has("fish", pl):
+			continue
+		var fr := Node3D.new()
+		fr.set_meta("shelf_item", true)
+		fr.position = Vector3(-0.68 + i * 0.34, 2.0 + (0.05 if i % 2 == 0 else -0.03), -0.12)
+		shelf_root.add_child(fr)
+		add_mbox(fr, paper, Vector3(0.28, 0.22, 0.02), Vector3.ZERO)
+		for bd in [[Vector3(0, 0.12, 0.01), Vector3(0.32, 0.03, 0.03)], [Vector3(0, -0.12, 0.01), Vector3(0.32, 0.03, 0.03)], [Vector3(-0.145, 0, 0.01), Vector3(0.03, 0.22, 0.03)], [Vector3(0.145, 0, 0.01), Vector3(0.03, 0.22, 0.03)]]:
+			add_mbox(fr, dark_wood_mat, bd[1], bd[0])
+		var fish := MeshInstance3D.new()
+		fish.mesh = fish_mesh(shelf_fish_kind(pl))
+		fish.material_override = ink
+		var fl := float(FISH[shelf_fish_kind(pl)]["len"])
+		fish.scale = Vector3(1.0, 1.0, 0.08) * (0.22 / maxf(fl, 0.6))
+		fish.position = Vector3(0, 0, 0.015)
+		fr.add_child(fish)
+		# 붉은 낙관
+		add_mbox(fr, make_color(Color(0.78, 0.2, 0.16)), Vector3(0.025, 0.025, 0.01), Vector3(0.1, -0.07, 0.015))
+	# 약초 채반: 윗단에 기대 세운 둥근 대오리 채반, 위에 말린 약초
+	for i in SHELF_HERB.size():
+		var pl2: String = SHELF_HERB[i]
+		if not shelf_has("herb", pl2):
+			continue
+		var sv := Node3D.new()
+		sv.set_meta("shelf_item", true)
+		sv.position = Vector3(-0.6 + i * 0.4, 1.47 + 0.17, -0.06)
+		sv.rotation.x = -0.25
+		shelf_root.add_child(sv)
+		var disc := add_mcyl(sv, make_color(Color(0.82, 0.68, 0.42)), 0.17, 0.17, 0.015, Vector3.ZERO)
+		disc.rotation.x = PI / 2.0
+		var rim := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.16
+		tor.outer_radius = 0.19
+		tor.rings = 24
+		tor.ring_segments = 6
+		rim.mesh = tor
+		rim.material_override = make_color(Color(0.66, 0.5, 0.3))
+		rim.rotation.x = PI / 2.0
+		sv.add_child(rim)
+		for k in 3:
+			var hb := kit_instance(sv, herb_mesh(shelf_herb_kind(pl2)), Vector3(-0.06 + k * 0.06, -0.05 + (k % 2) * 0.05, 0.02))
+			hb.rotation = Vector3(PI / 2.0, 0, 0.6 * (k - 1))
+			hb.scale = Vector3.ONE * 0.3
+	# 이야기 두루마리: 아랫단에 이야기마다 하나 (묶은 끈 색이 이야기마다 달라요)
+	var ribbon := [Color(0.86, 0.66, 0.2), Color(0.85, 0.3, 0.25), Color(0.25, 0.5, 0.75), Color(0.35, 0.62, 0.32)]
+	for i in SHELF_TALE.size():
+		var pl3: String = SHELF_TALE[i]
+		if not shelf_has("tale", pl3):
+			continue
+		var sc := Node3D.new()
+		sc.set_meta("shelf_item", true)
+		sc.position = Vector3(-0.6 + i * 0.4, 0.95 + 0.06, 0.02)
+		shelf_root.add_child(sc)
+		var roll := add_mcyl(sc, paper, 0.05, 0.05, 0.3, Vector3.ZERO)
+		roll.rotation.z = PI / 2.0
+		for ex in [-0.16, 0.16]:
+			var knob := add_mcyl(sc, dark_wood_mat, 0.03, 0.03, 0.05, Vector3(ex, 0, 0))
+			knob.rotation.z = PI / 2.0
+		var band := add_mcyl(sc, make_color(ribbon[i]), 0.054, 0.054, 0.04, Vector3.ZERO)
+		band.rotation.z = PI / 2.0
+
+func shelf_text() -> String:
+	return tr("선반 위: 어탁 액자 %d/%d, 약초 채반 %d/%d, 이야기 두루마리 %d/%d") % [shelf_count("fish"), SHELF_FISH.size(), shelf_count("herb"), SHELF_HERB.size(), shelf_count("tale"), SHELF_TALE.size()]
+
 # 허름한 초가 방: 맨흙 바닥, 금 가고 구멍 난 흙벽, 찢어진 창호지, 해진 거적, 목침, 부서진 궤짝, 비 새는 자리
 # 집을 고치면(house_stage 2 이상) make_room_nice 의 고운 방으로 바뀌어요
 func make_room_shabby(w: float, h: float, d: float) -> void:
@@ -1226,6 +1406,7 @@ func make_room_shabby(w: float, h: float, d: float) -> void:
 func enter_room() -> void:
 	zoom_before = cam_zoom_target
 	show_card(tr("삐걱, 문을 열고 들어갔어요."), 1.0, 0.6, Callable())
+	refresh_shelf()
 	player.position = ROOM_C + Vector3(0, 0.3, ROOM_SIZE.z / 2.0 - 1.4)
 	player.velocity = Vector3.ZERO
 	cam_yaw = 0.0
@@ -1265,6 +1446,10 @@ func use_room(id: String) -> void:
 				say([["", tr("벽에 박은 판자 하나. 할머니가 준 이야기 책과 되찾은 이야기 %d권이 놓여 있다.") % tales_count()]], func(): open_book("ending"))
 			else:
 				say([["", tr("이야기 책장. 되찾은 이야기 %d권과 도감이 꽂혀 있다.") % tales_count()]], func(): open_book("ending"))
+		"display":
+			refresh_shelf()
+			say([["", shelf_text()],
+				["", tr("도감의 한 마을 칸(물고기·약초)을 다 채우면 어탁 액자와 약초 채반이,\n한 이야기의 조각을 다 모으면 두루마리가 이 선반에 놓여요.")]], Callable())
 		_:
 			if house_stage <= 1:
 				say([["", tr("판자가 빠진 낡은 궤짝. 텅 비었다. (엽전을 모으고 이야기를 되찾으면 집을 고칠 수 있게 될 거예요. 준비 중)")]], Callable())
@@ -1502,8 +1687,8 @@ const HOUSE_STEPS := {
 const HOUSE_NAMES_KO := {1: "허름한 초가", 2: "고친 초가", 3: "넓은 초가", 4: "기와집"}
 const MOKSU_POS := Vector3(-3.4, 0, 9.6)
 const PILE_POS := Vector3(3.6, 0, 9.4)
-# 지금 만들어 둔 재료 자리 (나머지 마을 재료는 다음 작업)
-const MATS_READY := ["straw", "clay"]
+# 지금 만들어 둔 재료 자리 (바닷가 재료는 다음 작업)
+const MATS_READY := ["straw", "clay", "log", "stone"]
 
 func apply_house_stage() -> void:
 	for n in house_nodes:
@@ -1553,7 +1738,7 @@ func talk_moksu() -> void:
 	var need: Dictionary = HOUSE_STEPS[next]
 	for id in need["mats"]:
 		if not MATS_READY.has(id):
-			say([[who, tr("이다음은 집을 넓혀야 하는데, 고갯길 통나무와 주춧돌이 있어야 하네.")],
+			say([[who, tr("이다음은 기와를 얹어야 하는데, 바닷가 갯흙과 굴 껍데기가 있어야 하네.")],
 				[who, tr("그 길은 아직 험하니 조금만 기다려 주게. 그동안 집에서 푹 쉬게나.")]], Callable())
 			return
 	var miss := house_missing(next)
@@ -1568,7 +1753,11 @@ func talk_moksu() -> void:
 	for m in miss:
 		parts.append("%s %d/%d" % [m[0], m[1], m[2]])
 	lines.append([who, tr("'%s'(으)로 고치려면 아직 이게 모자라네:\n%s") % [house_name, ", ".join(parts)]])
-	lines.append([who, tr("볏짚은 흥부네 짚더미 옆 볏짚 가리에서, 진흙은 개울가 진흙밭에서 모으면 되네.\n한 번 모은 자리는 다른 마을에 다녀오면 다시 쌓여 있지.")])
+	if next == 2:
+		lines.append([who, tr("볏짚은 흥부네 짚더미 옆 볏짚 가리에서, 진흙은 개울가 진흙밭에서 모으면 되네.\n한 번 모은 자리는 다른 마을에 다녀오면 다시 쌓여 있지.")])
+	else:
+		lines.append([who, tr("통나무는 오누이 고갯길 들머리의 쓰러진 소나무에서,\n주춧돌은 첫째 고개 너머 바위 웅덩이 가에서 모으면 되네. 볏짚은 흥부네에서.")])
+		lines.append([who, tr("한 번 모은 자리는 다른 마을에 다녀오면 다시 쌓여 있지.")])
 	say(lines, Callable())
 
 func need_text(need: Dictionary) -> String:
@@ -1579,7 +1768,12 @@ func need_text(need: Dictionary) -> String:
 
 # 목수 놀이: 목수 영감 박자에 맞춰 뚝딱뚝딱 (새 이엉을 얹고 벽을 메워요)
 func start_house_work(stage: int) -> void:
-	start_game("rhythm", {"world": true, "art": "world", "title": tr("뚝딱뚝딱! 목수 영감 박자에 맞춰 톡!\n새 이엉을 얹고 벽을 메워요"), "goal": 10, "bpm": 92, "bad_ratio": 0.0, "note": tr("뚝"), "unit": tr("뚝딱")}, func(ok: bool, _good: bool):
+	var cfg := {"world": true, "art": "world", "title": tr("뚝딱뚝딱! 목수 영감 박자에 맞춰 톡!\n새 이엉을 얹고 벽을 메워요"), "goal": 10, "bpm": 92, "bad_ratio": 0.0, "note": tr("뚝"), "unit": tr("뚝딱")}
+	if stage == 3:
+		# 넓은 초가: 주춧돌 위에 기둥을 세우고(1단계) 대패로 서까래를 다듬어요(2단계)
+		cfg = {"world": true, "art": "world", "title": tr("영차! 주춧돌 위에 기둥을 세워요\n목수 영감 박자에 맞춰 톡!"), "goal": 8, "bpm": 96, "bad_ratio": 0.0, "note": tr("쿵"), "unit": tr("기둥"),
+			"rounds": [{"goal": 10, "bpm": 108, "round_text": tr("기둥을 다 세웠어요! 이제 대패질"), "title": tr("스윽스윽! 대패로 서까래를 다듬어요\n조금 더 빨라져요")}]}
+	start_game("rhythm", cfg, func(ok: bool, _good: bool):
 		house_work_done(ok, stage))
 	world_game_begin(HOUSE_POS + Vector3(2.2, 0, -5.0), HOUSE_POS, HOUSE_POS + Vector3(5.5, 3.6, -10.0), HOUSE_POS + Vector3(0, 1.4, 0), null)
 	hold_tool("mallet")
@@ -1607,6 +1801,12 @@ func house_work_done(ok: bool, stage: int) -> void:
 		if n is Node3D:
 			pop3d(n, true)
 	save_progress()
+	if stage == 3:
+		say([[who, tr("다 됐네! 몸채를 두 칸 넓히고 옆채에 방도 한 칸 들였지.")],
+			[who, tr("방 북쪽 벽에 선반도 달아 두었네. 모은 것들을 올려 두면 볼만할 게야.")],
+			[tr("이야기꾼 할머니"), tr("세상에, 이제 이야기골에서 제일 번듯한 집이로구나!")],
+			["", tr("내 집이 '%s'(으)로 바뀌었어요!") % tr(HOUSE_NAMES_KO[stage])]], Callable())
+		return
 	say([[who, tr("다 됐네! 새 이엉을 얹고 벽도 말끔히 메웠지. 방도 들어가 보게나.")],
 		[tr("이야기꾼 할머니"), tr("어머나, 몰라보겠구나! 이제야 사람 사는 집 같구나.")],
 		["", tr("내 집이 '%s'(으)로 바뀌었어요!") % tr(HOUSE_NAMES_KO[stage])]], Callable())
@@ -1633,3 +1833,19 @@ func refresh_mat_piles() -> void:
 	if clay > 0:
 		var heap := kit_instance(pile_root, mud_heap_mesh(), Vector3(1.3, 0, 0))
 		heap.scale = Vector3.ONE * (0.8 + minf(clay, 12) * 0.12)
+	# 통나무는 3-2-1 로 가지런히 쌓고, 주춧돌은 한 줄로 늘어놓아요
+	var logs := mini(mat_count("log"), 10)
+	var k := 0
+	for row in 4:
+		for i in 4 - row:
+			if k >= logs:
+				break
+			var lg := kit_instance(pile_root, log_round_mesh(), Vector3(-2.0 + i * 0.33 + row * 0.165, 0.16 + row * 0.28, 0.0))
+			lg.rotation.y = PI / 2.0
+			k += 1
+	var stones := mini(mat_count("stone"), 8)
+	if stones > 0:
+		var items := []
+		for i in stones:
+			items.append([Vector3(1.0 + (i % 4) * 0.5, 0.16, -0.9 - (i / 4) * 0.5), Vector3(0.36, 0.28, 0.34), Color(0.62, 0.6, 0.56).lerp(Color(0.5, 0.5, 0.47), (i % 3) * 0.4)])
+		add_rocks(pile_root, items, stone_blob_mat)

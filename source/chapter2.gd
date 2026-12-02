@@ -76,6 +76,7 @@ func build_chapter() -> void:
 	make_wild_spots("ch2")
 	make_herbalist()
 	make_rock_pool()
+	make_mat_spots_ch2()
 	make_tales()
 	var r := RandomNumberGenerator.new()
 	r.seed = 5
@@ -2951,3 +2952,12 @@ func tale_spot_ready(g: String, i: int) -> bool:
 		4:
 			return false
 	return true
+
+# ---------- 내 집 고치기 재료 자리 (2026-12-03, docs/house_plan.md 6-2): 쓰러진 소나무, 웅덩이 가 둥근 돌 ----------
+const MAT_LOG_POS := Vector2(4.8, 43.5)    # 이야기골에서 올라오는 길가
+const MAT_STONE_A := -PI / 2.0 - 0.35       # 바위 웅덩이 북서쪽 물가
+func make_mat_spots_ch2() -> void:
+	var lp := on_ground(MAT_LOG_POS.x, MAT_LOG_POS.y)
+	make_mat_spot(lp, "log", tr("쓰러진 소나무"))
+	var sp := on_ground(POOL_C.x + cos(MAT_STONE_A) * (POOL_R + 1.6), POOL_C.y + sin(MAT_STONE_A) * (POOL_R + 1.6))
+	make_mat_spot(sp, "stone", tr("웅덩이 가 둥근 돌"))
