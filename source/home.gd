@@ -33,7 +33,7 @@ var room_walls: Array = []  # [벽 메시, 바깥 방향]
 var zoom_before := 1.0
 var room_was_in := false
 var leak_fx: CPUParticles3D
-var house_stage := 1   # 1 허름한 초가 → 2 고친 초가 → 3 넓은 초가 → 4 기와집 (고치기는 다음 작업)
+var house_stage := 1   # 1 허름한 초가 → 2 고친 초가 → 3 넓은 초가 → 4 기와집
 
 func chapter_id() -> String:
 	return "home"
@@ -250,8 +250,10 @@ func build_house_body() -> void:
 			build_house_shabby()
 		2:
 			build_house_fixed()
-		_:
+		3:
 			build_house_wide()
+		_:
+			build_house_giwa()
 	house_nodes = get_children().slice(c0)
 
 # 2단계 고친 초가: 새 이엉을 얹은 노란 지붕, 흙을 새로 바른 벽, 반듯하게 세운 싸리 울타리
@@ -320,6 +322,79 @@ func build_house_wide() -> void:
 	var jc := [[Vector3(-0.5, 0.16, -0.25), 0.72], [Vector3(0.25, 0.16, -0.3), 0.62], [Vector3(-0.2, 0.16, 0.3), 0.5], [Vector3(0.55, 0.16, 0.3), 0.44], [Vector3(0.75, 0.16, -0.25), 0.4]]
 	for j in jc:
 		make_jar(jars, j[0], j[1], Color(0.42, 0.26, 0.16))
+
+# 4단계 기와집 (2026-12-04): 검푸른 기와지붕을 얹은 몸채와 사랑채, 기와 얹은 돌담과 대문, 디딤돌, 장독대와 꽃밭
+func build_house_giwa() -> void:
+	var roof := Color(0.3, 0.32, 0.37)
+	var h := make_house(HOUSE_POS, Vector3(6.8, 3.5, 4.0), Color(0.97, 0.94, 0.88), roof, "tile")
+	h.rotation.y = PI
+	var wing := make_house(WING_POS, Vector3(3.0, 2.9, 3.0), Color(0.97, 0.94, 0.88), roof, "tile")
+	wing.rotation.y = PI
+	# 기와 얹은 돌담: 앞쪽 담과 양 끝에서 꺾인 짧은 담, 가운데 대문 자리
+	var fz := HOUSE_POS.z - 4.4
+	tile_wall(Vector2(-6.2, fz), Vector2(-1.45, fz))
+	tile_wall(Vector2(1.45, fz), Vector2(7.6, fz))
+	tile_wall(Vector2(-6.2, fz), Vector2(-6.2, fz + 2.0))
+	tile_wall(Vector2(7.6, fz), Vector2(7.6, fz + 2.0))
+	# 대문: 굵은 기둥 둘, 인방, 작은 기와지붕, 활짝 연 두 짝 문
+	var gate := Node3D.new()
+	gate.position = Vector3(0, 0, fz)
+	add_child(gate)
+	for gx in [-1.3, 1.3]:
+		var post := add_mcyl(gate, dark_wood_mat, 0.12, 0.13, 2.3, Vector3(gx, 1.15, 0))
+		(post.mesh as CylinderMesh).radial_segments = 14
+		add_mbox(gate, stone_mat, Vector3(0.34, 0.12, 0.34), Vector3(gx, 0.06, 0))
+	add_mbox(gate, dark_wood_mat, Vector3(2.9, 0.16, 0.18), Vector3(0, 2.25, 0))
+	var tile_mat := make_color(roof)
+	for side in [-1.0, 1.0]:
+		var slab := add_mbox(gate, tile_mat, Vector3(3.5, 0.08, 0.75), Vector3(0, 2.55, side * 0.3))
+		slab.rotation.x = side * 0.5
+	var ridge := add_mcyl(gate, make_color(roof.darkened(0.25)), 0.08, 0.08, 3.4, Vector3(0, 2.72, 0))
+	ridge.rotation.z = PI / 2.0
+	add_mcyl(gate, make_color(Color(0.93, 0.92, 0.88)), 0.085, 0.085, 3.2, Vector3(0, 2.66, 0)).rotation.z = PI / 2.0
+	for side2 in [-1.0, 1.0]:
+		var leaf := add_mbox(gate, plank_mat, Vector3(1.2, 2.0, 0.06), Vector3(side2 * 1.25, 1.05, 0.65))
+		leaf.rotation.y = side2 * -1.35
+	# 대문에서 툇마루까지 디딤돌
+	var steps := []
+	for i in 3:
+		steps.append([Vector3(0.05 * (i % 2), 0.05, fz + 0.75 + i * 0.6), Vector3(0.7, 0.1, 0.45), Color(0.7, 0.68, 0.64)])
+	add_blobs(self, steps, stone_blob_mat, true)
+	var r := RandomNumberGenerator.new()
+	r.seed = 90
+	for fp in [Vector3(-3.4, 0, -2.6), Vector3(-2.4, 0, -3.0), Vector3(2.4, 0, -2.8), Vector3(3.4, 0, -3.2), Vector3(-5.2, 0, -3.4)]:
+		make_flowers(HOUSE_POS + fp, r)
+	# 장독대: 돌 단 위에 크고 작은 독 일곱
+	var jars := StaticBody3D.new()
+	jars.position = HOUSE_POS + Vector3(-4.9, 0, 0.6)
+	add_child(jars)
+	add_blobs(jars, [[Vector3(0, 0.1, 0), Vector3(2.0, 0.2, 1.5), Color(0.72, 0.7, 0.66)]], stone_blob_mat, true)
+	var jc := [[Vector3(-0.55, 0.2, -0.3), 0.75], [Vector3(0.2, 0.2, -0.35), 0.66], [Vector3(0.8, 0.2, -0.3), 0.5], [Vector3(-0.6, 0.2, 0.35), 0.55], [Vector3(-0.05, 0.2, 0.35), 0.48], [Vector3(0.5, 0.2, 0.35), 0.44], [Vector3(0.85, 0.2, 0.4), 0.36]]
+	for j in jc:
+		make_jar(jars, j[0], j[1], Color(0.42, 0.26, 0.16))
+
+# 기와 얹은 돌담 한 줄 (블렌더로 만든 돌담 한 칸을 이어 붙여요)
+func tile_wall(a: Vector2, b: Vector2) -> void:
+	var d := b - a
+	var length := d.length()
+	var root := StaticBody3D.new()
+	root.position = Vector3((a.x + b.x) / 2.0, 0, (a.y + b.y) / 2.0)
+	root.rotation.y = atan2(-d.y, d.x)
+	add_child(root)
+	var n := maxi(1, int(round(length / 2.0)))
+	var seg := length / n
+	for i in n:
+		var holder := Node3D.new()
+		holder.position = Vector3(-length / 2.0 + (i + 0.5) * seg, 0, 0)
+		root.add_child(holder)
+		if not make_choga_from_model(holder, Vector3(seg, 1, 1), Color(0.92, 0.9, 0.86), Color(0.3, 0.32, 0.37), "wall_tile", Vector3(2.0, 1, 1)):
+			add_mbox(holder, stone_mat, Vector3(seg, 1.2, 0.6), Vector3(0, 0.6, 0))
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(length + 0.1, 1.3, 0.66)
+	col.shape = shape
+	col.position.y = 0.65
+	root.add_child(col)
 
 func build_house_shabby() -> void:
 	var h := make_house(HOUSE_POS, Vector3(4.5, 2.8, 3.5), Color(0.8, 0.74, 0.64), Color(0.6, 0.53, 0.38), "thatch")
@@ -964,6 +1039,8 @@ func make_room() -> void:
 		make_room_nice(w, h, d)
 	if house_stage >= 3:
 		make_room_wide(w, h, d)
+	if house_stage >= 4:
+		make_room_giwa(w, h, d)
 	# 문 (남쪽 벽 가운데, 안쪽에서 나가기)
 	add_door(room_walls[1][0], Vector3(0, 0.95 - h / 2.0, -0.09), 1.0, 1.9)
 	make_spot(ROOM_C + Vector3(0, 0, d / 2.0 - 0.7), "door", "out", "", true)
@@ -1211,6 +1288,43 @@ func make_room_wide(w: float, h: float, d: float) -> void:
 			var br := add_mbox(spot, dark_wood_mat, Vector3(0.05, 0.26, 0.05), Vector3(bx, y - 0.12, -0.05))
 			br.rotation.x = -0.6
 	refresh_shelf()
+
+# 기와집 방 (2026-12-04): 동남쪽 구석 받침 위 하얀 달항아리, 남쪽 벽 문 옆에 매화 족자
+func make_room_giwa(_w: float, h: float, d: float) -> void:
+	var stand := Node3D.new()
+	stand.position = ROOM_C + Vector3(2.75, 0, d / 2.0 - 0.55)
+	add_child(stand)
+	add_mbox(stand, dark_wood_mat, Vector3(0.6, 0.06, 0.5), Vector3(0, 0.24, 0))
+	for lx in [-0.24, 0.24]:
+		for lz in [-0.18, 0.18]:
+			add_mbox(stand, dark_wood_mat, Vector3(0.05, 0.22, 0.05), Vector3(lx, 0.11, lz))
+	var st := MeshKit.begin()
+	var prof := [[0.0, 0.09], [0.02, 0.13], [0.1, 0.2], [0.2, 0.24], [0.28, 0.25], [0.37, 0.22], [0.46, 0.15], [0.51, 0.11], [0.53, 0.1], [0.56, 0.11]]
+	var rings := []
+	for pf in prof:
+		rings.append([Vector3(0, float(pf[0]), 0), float(pf[1]), float(pf[1])])
+	kit_loft(st, rings, Vector3.RIGHT, Vector3.BACK, 22, func(t: float, a: float) -> Color:
+		return Color(0.95, 0.94, 0.9).lerp(Color(0.86, 0.87, 0.88), 0.5 + 0.5 * sin(a * 2.0 + t * 3.0)) if t < 0.9 else Color(0.88, 0.88, 0.86))
+	var jar := kit_instance(stand, MeshKit.finish(st), Vector3(0, 0.27, 0))
+	jar.rotation.y = 0.4
+	# 매화 족자: 한지 바탕, 위아래 나무 축, 먹 가지와 붉은 꽃, 낙관
+	var sc := Node3D.new()
+	sc.position = ROOM_C + Vector3(-1.75, 1.55, d / 2.0 - 0.1)
+	add_child(sc)
+	add_mbox(sc, make_color(Color(0.55, 0.42, 0.3)), Vector3(0.5, 1.1, 0.015), Vector3.ZERO)
+	add_mbox(sc, make_color(Color(0.95, 0.92, 0.84)), Vector3(0.4, 0.92, 0.02), Vector3(0, 0, -0.004))
+	for ey in [-0.57, 0.57]:
+		var rod := add_mcyl(sc, dark_wood_mat, 0.02, 0.02, 0.58, Vector3(0, ey, 0))
+		rod.rotation.z = PI / 2.0
+	var ink := make_color(Color(0.16, 0.14, 0.14))
+	var br := [[Vector3(-0.12, -0.35, -0.02), Vector3(0.02, 0.0, -0.02)], [Vector3(0.02, 0.0, -0.02), Vector3(0.12, 0.25, -0.02)], [Vector3(0.02, 0.0, -0.02), Vector3(-0.08, 0.2, -0.02)], [Vector3(0.12, 0.25, -0.02), Vector3(0.1, 0.38, -0.02)]]
+	for b in br:
+		add_beam(sc, ink, b[0], b[1], 0.018, 0.012)
+	var plum := make_color(Color(0.86, 0.32, 0.36))
+	for fp in [Vector3(-0.06, 0.07, -0.025), Vector3(0.08, 0.17, -0.025), Vector3(-0.08, 0.21, -0.025), Vector3(0.13, 0.31, -0.025), Vector3(0.05, 0.27, -0.025), Vector3(-0.03, -0.1, -0.025)]:
+		var fl := add_mcyl(sc, plum, 0.025, 0.025, 0.01, fp)
+		fl.rotation.x = PI / 2.0
+	add_mbox(sc, make_color(Color(0.78, 0.2, 0.16)), Vector3(0.035, 0.035, 0.01), Vector3(-0.13, -0.38, -0.025))
 
 func refresh_shelf() -> void:
 	if shelf_root == null or not is_instance_valid(shelf_root):
@@ -1689,7 +1803,7 @@ const HOUSE_NAMES_KO := {1: "허름한 초가", 2: "고친 초가", 3: "넓은 �
 const MOKSU_POS := Vector3(-3.4, 0, 9.6)
 const PILE_POS := Vector3(3.6, 0, 9.4)
 # 지금 만들어 둔 재료 자리 (바닷가 재료는 다음 작업)
-const MATS_READY := ["straw", "clay", "log", "stone"]
+const MATS_READY := ["straw", "clay", "log", "stone", "mud", "shell"]
 
 func apply_house_stage() -> void:
 	for n in house_nodes:
@@ -1759,6 +1873,9 @@ func talk_moksu() -> void:
 	lines.append([who, tr("'%s'(으)로 고치려면 아직 이게 모자라네:\n%s") % [house_name, ", ".join(parts)]])
 	if next == 2:
 		lines.append([who, tr("볏짚은 흥부네 짚더미 옆 볏짚 가리에서, 진흙은 개울가 진흙밭에서 모으면 되네.\n한 번 모은 자리는 다른 마을에 다녀오면 다시 쌓여 있지.")])
+	elif next == 4:
+		lines.append([who, tr("갯흙은 바닷가 마을 조개 캐는 갯벌 동쪽 갯흙밭에서,\n굴 껍데기는 갯바위 낚시터 옆 굴 바위에서 모으면 되네. 통나무는 고갯길에서.")])
+		lines.append([who, tr("굴 껍데기를 구워 빻아 갯흙에 섞으면 기와를 붙일 단단한 반죽이 된다네.")])
 	else:
 		lines.append([who, tr("통나무는 오누이 고갯길 들머리의 쓰러진 소나무에서,\n주춧돌은 첫째 고개 너머 바위 웅덩이 가에서 모으면 되네. 볏짚은 흥부네에서.")])
 		lines.append([who, tr("한 번 모은 자리는 다른 마을에 다녀오면 다시 쌓여 있지.")])
@@ -1777,6 +1894,10 @@ func start_house_work(stage: int) -> void:
 		# 넓은 초가: 주춧돌 위에 기둥을 세우고(1단계) 대패로 서까래를 다듬어요(2단계)
 		cfg = {"world": true, "art": "world", "title": tr("영차! 주춧돌 위에 기둥을 세워요\n목수 영감 박자에 맞춰 톡!"), "goal": 8, "bpm": 96, "bad_ratio": 0.0, "note": tr("쿵"), "unit": tr("기둥"),
 			"rounds": [{"goal": 10, "bpm": 108, "round_text": tr("기둥을 다 세웠어요! 이제 대패질"), "unit": tr("대패질"), "title": tr("스윽스윽! 대패로 서까래를 다듬어요\n조금 더 빨라져요")}]}
+	elif stage == 4:
+		# 기와집: 기와를 지붕 위로 던져 올려 암키와를 깔고(1단계) 수키와를 덮어요(2단계)
+		cfg = {"world": true, "art": "world", "title": tr("영차! 기와를 한 장씩 던져 올려요\n목수 영감 박자에 맞춰 톡!"), "goal": 12, "bpm": 100, "bad_ratio": 0.0, "note": tr("척"), "unit": tr("암키와"),
+			"rounds": [{"goal": 10, "bpm": 112, "round_text": tr("암키와를 다 깔았어요! 이제 수키와"), "unit": tr("수키와"), "title": tr("착착! 수키와를 덮어 기와 골을 만들어요\n조금 더 빨라져요")}]}
 	# 집 서쪽 빈터에 작은 공사판을 차리고(scene "build"), 단계가 바뀌어도 다시 차려요
 	cfg["scene"] = "build"
 	cfg["stage"] = stage
@@ -1800,11 +1921,18 @@ func scene_setup(scene: String) -> void:
 	var rnd := int(mg_cfg.get("_round", 0))
 	var site := BUILD_SITE
 	var plane := stage == 3 and rnd == 1
+	var tiles := stage == 4
 	w["plane"] = plane
+	w["tiles"] = tiles
 	var stand := site + (Vector3(0.9, 0, -1.9) if plane else Vector3(1.7, 0, -1.2))
 	var cam_at := site + Vector3(-0.1, 1.25, -0.4)
-	world_game_begin(stand, site + (Vector3(0.0, 0, -1.4) if plane else Vector3(0.4, 0, -0.3)), site + Vector3(2.3, 3.3, -6.6), cam_at, null)
-	if not plane:
+	if tiles:
+		# 기와집: 지붕이 잘 보이게 조금 더 높이, 주인공은 기와 더미 옆에서 위로 던져 올려요
+		stand = site + Vector3(1.1, 0, -2.1)
+		world_game_begin(stand, site + Vector3(0.2, 0, -0.4), site + Vector3(2.9, 3.9, -7.6), site + Vector3(-0.1, 2.3, -0.6), null)
+	else:
+		world_game_begin(stand, site + (Vector3(0.0, 0, -1.4) if plane else Vector3(0.4, 0, -0.3)), site + Vector3(2.3, 3.3, -6.6), cam_at, null)
+	if not plane and not tiles:
 		hold_tool("mallet")
 	if npcs.has("moksu"):
 		world_move(npcs["moksu"], site + Vector3(-1.9, 0, -1.3), site + Vector3(-1.0, 0, -0.4))
@@ -1827,6 +1955,10 @@ func scene_setup(scene: String) -> void:
 			for sz in [-0.35, 0.35]:
 				add_mbox(ground, dark_wood_mat, Vector3(0.08, 0.34, 0.08), Vector3(sx, 0.17, sz))
 		w["straw_n"] = 0
+		return
+	if tiles:
+		w["ground"] = ground
+		roof_site_setup(ground, rnd)
 		return
 	# 주춧돌 여덟 개
 	var stones := []
@@ -1909,8 +2041,20 @@ func cg_event(kind: String, _info: Dictionary = {}) -> void:
 			pop3d(sh, true)
 			burst3d(sh.global_position + Vector3(0, 0.15, 0), Color(0.92, 0.8, 0.45), 10)
 		return
-	var ground: Node3D = w.get("ground")
-	if ground == null:
+	var gv = w.get("ground")
+	if gv == null or not is_instance_valid(gv):
+		return
+	var ground: Node3D = gv
+	if stage == 4:
+		var i4 := mg_count - 1
+		if int(mg_cfg.get("_round", 0)) == 0:
+			if i4 < GIWA_AM:
+				throw_tile(ground, am_slot(i4), false)
+		else:
+			if i4 < GIWA_SU:
+				throw_tile(ground, su_slot(i4), true)
+			if mg_count == GIWA_SU:
+				roof_ridge(ground, true)
 		return
 	if not bool(w.get("plane", false)):
 		var i := mini(mg_count - 1, PILLAR_SPOTS.size() - 1)
@@ -1957,6 +2101,11 @@ func scene_pose() -> bool:
 	if w.get("scene", "") != "build":
 		return super()
 	var sw: float = w.get("swing", 0.0)
+	if bool(w.get("tiles", false)):
+		# 두 손으로 기와를 받쳐 들었다가 지붕 위로 휙 던져 올려요
+		var arm4 := Vector3(lerpf(-0.75, -2.75, sw), 0.28, lerpf(-0.55, -0.08, sw))
+		pose_custom(arm4, arm4, lerpf(0.28, -0.14, sw), lerpf(0.32, 0.0, sw))
+		return true
 	if bool(w.get("plane", false)):
 		# 두 손으로 대패를 잡고 쓱 밀어요
 		var arm := Vector3(-1.05 - 0.25 * sw, 0.3, lerpf(-0.9, -0.25, sw))
@@ -1996,6 +2145,145 @@ func scene_update(delta: float) -> void:
 		burst3d(BUILD_SITE + Vector3(-1.2, 0.3, -0.6), Color(0.8, 0.7, 0.55), 5)
 	w["m_ph"] = ph
 
+# ---------- 기와 얹기 공사판 (2026-12-04, 4단계 기와집) ----------
+# 주춧돌·기둥·도리 위에 맞배 서까래와 개판(지붕 널)을 미리 짜 두고, 한 번 칠 때마다 기와 한 장이 땅의 기와 더미에서
+# 지붕 위로 휙 날아가 앉아요. [1/2] 처마 쪽부터 암키와 12장 → [2/2] 암키와 골 사이에 수키와 10장, 마지막에 용마루
+const GIWA_AM := 12
+const GIWA_SU := 10
+const ROOF_RIDGE_Y := 3.05
+const ROOF_EAVE_Y := 2.2
+const ROOF_EAVE_Z := 1.15
+
+# 지붕 한쪽(side -1: 공사판 앞 카메라 쪽, +1: 뒤쪽)의 비탈 방향과 바깥 법선
+func roof_dirs(side: float) -> Array:
+	var sl := Vector3(0, ROOF_EAVE_Y - ROOF_RIDGE_Y, side * ROOF_EAVE_Z)
+	var nrm := Vector3(0, ROOF_EAVE_Z, -side * (ROOF_EAVE_Y - ROOF_RIDGE_Y)).normalized()
+	return [sl.normalized(), nrm, sl.length()]
+
+# 앞 비탈 위 자리 하나: [공사판 기준 위치, 기울기]
+func roof_slot(x: float, along: float, lift: float) -> Array:
+	var d := roof_dirs(-1.0)
+	var sl: Vector3 = d[0]
+	var nrm: Vector3 = d[1]
+	var pos := Vector3(x, ROOF_RIDGE_Y, 0) + sl * along + nrm * lift
+	return [pos, Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm))]
+
+# 암키와: 처마 쪽 줄부터 왼쪽→오른쪽 6장, 다음 윗줄 6장
+func am_slot(i: int) -> Array:
+	var row := 1 if i < 6 else 0
+	return roof_slot(-1.25 + (i % 6) * 0.5, 0.42 + row * 0.6, 0.045)
+
+# 수키와: 암키와 골 사이(이음매) 위에 5장씩 두 줄
+func su_slot(i: int) -> Array:
+	var row := 1 if i < 5 else 0
+	return roof_slot(-1.0 + (i % 5) * 0.5, 0.42 + row * 0.6, 0.1)
+
+func roof_site_setup(ground: Node3D, rnd: int) -> void:
+	var stones := []
+	for p in PILLAR_SPOTS:
+		stones.append([p + Vector3(0, 0.09, 0), Vector3(0.36, 0.2, 0.36), Color(0.66, 0.64, 0.6)])
+	add_rocks(ground, stones, stone_blob_mat)
+	for i in PILLAR_SPOTS.size():
+		build_pillar(ground, i, false)
+	for row in 2:
+		build_beam(ground, row, false)
+	# 마룻대와 맞배 서까래(양쪽 다섯씩), 서까래 위 개판
+	var rb := add_mcyl(ground, wood_mat, 0.08, 0.08, 3.0, Vector3(0, ROOF_RIDGE_Y - 0.08, 0))
+	rb.rotation.z = PI / 2.0
+	var raft_mat := make_color(Color(0.8, 0.66, 0.45))
+	for side in [-1.0, 1.0]:
+		var d := roof_dirs(side)
+		var sl: Vector3 = d[0]
+		var nrm: Vector3 = d[1]
+		var ln: float = d[2]
+		for k in 5:
+			var x := -1.3 + k * 0.65
+			var a := Vector3(x, ROOF_RIDGE_Y - 0.1, 0)
+			add_beam(ground, raft_mat, a, a + sl * (ln + 0.1), 0.07, 0.07)
+		var deck := add_mbox(ground, plank_mat, Vector3(3.0, 0.035, ln + 0.1), Vector3(0, ROOF_RIDGE_Y, 0) + sl * (ln + 0.1) * 0.5 + nrm * -0.01)
+		deck.transform.basis = Basis(Vector3.RIGHT, nrm, Vector3.RIGHT.cross(nrm))
+	# 땅에 세워 둔 기와 더미 (주인공 옆)
+	var stack := Node3D.new()
+	stack.position = Vector3(1.85, 0, -2.25)
+	ground.add_child(stack)
+	for k in 7:
+		var t := kit_instance(stack, giwa_tile_mesh(k % 3 == 2), Vector3(0, 0.23, -0.3 + k * 0.1))
+		t.rotation = Vector3(-PI / 2.0 + 0.25, 0, 0)
+	w["tile_stack"] = stack.position + Vector3(0, 0.5, 0)
+	# 2단계는 암키와를 다 깐 지붕에서 시작해요
+	if rnd >= 1:
+		for i in GIWA_AM:
+			var sa := am_slot(i)
+			var tl := kit_instance(ground, giwa_tile_mesh(false))
+			tl.transform = Transform3D(sa[1], sa[0])
+
+func throw_tile(ground: Node3D, slot: Array, convex: bool) -> void:
+	var tile := kit_instance(ground, giwa_tile_mesh(convex))
+	var from: Vector3 = w.get("tile_stack", Vector3(1.85, 0.5, -2.25))
+	var to: Vector3 = slot[0]
+	tile.transform = Transform3D(slot[1], from)
+	var hop := maxf(0.8, to.y - from.y + 0.9)
+	var fly := func(k: float) -> void:
+		if is_instance_valid(tile):
+			tile.position = from.lerp(to, k) + Vector3(0, sin(k * PI) * hop * 0.6, 0)
+	var land := func() -> void:
+		if is_instance_valid(tile):
+			sfx("land", 1.3)
+			burst3d(tile.global_position + Vector3(0, 0.05, 0), Color(0.78, 0.76, 0.72), 6)
+	var tw := tile.create_tween()
+	tw.tween_method(fly, 0.0, 1.0, 0.32).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(land)
+
+# 용마루: 마루 위 검은 기와 줄과 하얀 회 띠, 양 끝 치켜든 망와
+func roof_ridge(ground: Node3D, animate: bool) -> void:
+	var rr := Node3D.new()
+	rr.position = Vector3(0, ROOF_RIDGE_Y + 0.08, 0)
+	ground.add_child(rr)
+	var dark := make_color(Color(0.24, 0.25, 0.3))
+	add_mbox(rr, make_color(Color(0.93, 0.92, 0.88)), Vector3(3.05, 0.08, 0.2), Vector3.ZERO)
+	var top := add_mcyl(rr, dark, 0.09, 0.09, 3.1, Vector3(0, 0.1, 0))
+	top.rotation.z = PI / 2.0
+	for ex in [-1.6, 1.6]:
+		var horn := add_mbox(rr, dark, Vector3(0.1, 0.28, 0.22), Vector3(ex, 0.18, 0))
+		horn.rotation.z = -signf(ex) * 0.35
+	if animate:
+		pop3d(rr, true)
+		burst3d(ground.global_position + rr.position, Color(1.0, 0.88, 0.4), 18)
+
+# 기와 한 장 (가로 x, 비탈 z, 위 y). 암키와: 넓고 오목하게 위가 파인 판, 수키와: 좁고 둥글게 솟은 반원통
+func giwa_tile_mesh(convex: bool) -> ArrayMesh:
+	var key := "giwa_su" if convex else "giwa_am"
+	if prop_mesh_cache.has(key):
+		return prop_mesh_cache[key]
+	var st := MeshKit.begin()
+	var r := 0.1 if convex else 0.34
+	var amax := 1.45 if convex else 0.7
+	var ln := 0.64
+	var th := 0.022
+	var seg := 10
+	var top := Color(0.36, 0.38, 0.43)
+	var under := Color(0.26, 0.27, 0.3)
+	var outer := []
+	var inner := []
+	for k in seg + 1:
+		var a := lerpf(-amax, amax, float(k) / seg)
+		var p := Vector3(r * sin(a), r * cos(a) - r * cos(amax), 0) if convex else Vector3(r * sin(a), r * (1.0 - cos(a)), 0)
+		var nrm := Vector3(sin(a), cos(a), 0) if convex else Vector3(-sin(a), cos(a), 0)
+		outer.append(p)
+		inner.append(p - nrm * th)
+	for k in seg:
+		var ca := top.lightened(0.08 * absf(sin(float(k) / seg * PI)))
+		var z0 := -ln / 2.0
+		var z1 := ln / 2.0
+		MeshKit.quad(st, outer[k] + Vector3(0, 0, z0), outer[k + 1] + Vector3(0, 0, z0), outer[k + 1] + Vector3(0, 0, z1), outer[k] + Vector3(0, 0, z1), ca, ca, ca, ca)
+		MeshKit.quad(st, inner[k] + Vector3(0, 0, z1), inner[k + 1] + Vector3(0, 0, z1), inner[k + 1] + Vector3(0, 0, z0), inner[k] + Vector3(0, 0, z0), under, under, under, under)
+		# 앞뒤 마구리 (두께)
+		for z in [z0, z1]:
+			MeshKit.quad(st, outer[k] + Vector3(0, 0, z), inner[k] + Vector3(0, 0, z), inner[k + 1] + Vector3(0, 0, z), outer[k + 1] + Vector3(0, 0, z), under.lightened(0.1), under.lightened(0.1), under.lightened(0.1), under.lightened(0.1))
+	var m := MeshKit.finish(st)
+	prop_mesh_cache[key] = m
+	return m
+
 func house_work_done(ok: bool, stage: int) -> void:
 	var who := tr("목수 영감")
 	if not ok:
@@ -2019,6 +2307,18 @@ func house_work_done(ok: bool, stage: int) -> void:
 		if n is Node3D:
 			pop3d(n, true)
 	save_progress()
+	if stage == 4:
+		# 공사판(서쪽 빈터)에서 새 돌담 안에 갇히지 않게 대문 앞으로 나와 새 집을 바라봐요
+		player.position = HOUSE_POS + Vector3(0.6, 0.1, -7.2)
+		player.velocity = Vector3.ZERO
+		player.rotation.y = 0.0
+		cam_yaw = PI
+		cam_yaw_target = PI
+		say([[who, tr("다 됐네! 기와를 얹고 기와 돌담도 둘렀지. 이제 어엿한 기와집일세.")],
+			[who, tr("방에도 달항아리 하나와 족자를 들여놓았네. 이건 내 마음일세.")],
+			[tr("이야기꾼 할머니"), tr("아이고, 흥부네 기와집 못지않구나! 이야기골에 이런 집이 다 서는구나.")],
+			["", tr("내 집이 '%s'(으)로 바뀌었어요!") % tr(HOUSE_NAMES_KO[stage])]], Callable())
+		return
 	if stage == 3:
 		say([[who, tr("다 됐네! 몸채를 두 칸 넓히고 옆채에 방도 한 칸 들였지.")],
 			[who, tr("방 북쪽 벽에 선반도 달아 두었네. 모은 것들을 올려 두면 볼만할 게야.")],
@@ -2067,3 +2367,12 @@ func refresh_mat_piles() -> void:
 		for i in stones:
 			items.append([Vector3(1.0 + (i % 4) * 0.5, 0.16, -0.9 - (i / 4) * 0.5), Vector3(0.36, 0.28, 0.34), Color(0.62, 0.6, 0.56).lerp(Color(0.5, 0.5, 0.47), (i % 3) * 0.4)])
 		add_rocks(pile_root, items, stone_blob_mat)
+	# 갯흙은 잿빛 무더기로 커지고, 굴 껍데기는 무더기가 늘어요
+	var mud := mat_count("mud")
+	if mud > 0:
+		var heap2 := kit_instance(pile_root, mud_heap_mesh(true), Vector3(2.4, 0, 0.45))
+		heap2.scale = Vector3.ONE * (0.8 + minf(mud, 12) * 0.1)
+	var shells := mini(int(ceil(mat_count("shell") / 3.0)), 4)
+	for i in shells:
+		var sp := kit_instance(pile_root, shell_pile_mesh(), Vector3(-0.3 + i * 0.42, 0, 0.85))
+		sp.rotation.y = i * 1.9

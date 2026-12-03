@@ -51,6 +51,6 @@
 
 1. [x] (2026-12-02) 재료 틀(마당 더미·자리 다시 차기) + 흥부네 재료 2가지 + 목수 영감 + 2단계 고친 초가. 코드: core.gd "내 집 고치기 재료"(mat_*), chapter1.gd make_mat_spots_ch1, home.gd "내 집 고치기"(HOUSE_STEPS, talk_moksu, apply_house_stage). 재료 놀이는 빠르게 연타(mash) 3번, 목수 놀이는 박자(rhythm) 10번
 2. [x] (2026-12-03) 고갯길 재료 2가지 + 3단계 넓은 초가와 방 선반. 코드: chapter2.gd make_mat_spots_ch2(이야기골에서 올라오는 길가 쓰러진 소나무, 바위 웅덩이 북서쪽 물가 둥근 돌과 수레), core.gd log_round_mesh·stone_cart·mat_ground(비탈에 맞추기)·톱 hold_tool("saw"), home.gd build_house_wide(몸채 두 칸 넓힘 + 동쪽 옆채 + 통나무 울타리·사립문 + 장독대), make_room_wide(건넌방 미닫이, 선반 두 단: 어탁 액자 5·약초 채반 4·이야기 두루마리 4), 목수 놀이 2단계(기둥 세우기 → 대패질). 테스트 house3
-3. 바닷가 재료 2가지 + 4단계 기와집
+3. [x] (2026-12-04) 바닷가 재료 2가지 + 4단계 기와집. 코드: chapter3.gd make_mat_spots_ch3(조개 캐는 갯벌 동쪽 "갯흙밭": 물 빠진 잿빛 갯벌·게 구멍·널배와 흙통, 갯바위 낚시터 동쪽 물가 "굴 바위": 검은 바위 앞면·윗면에 굴 무더기, 조새로 따기), core.gd kit_oyster·oyster_cluster_mesh·shell_pile_mesh·tidal_mud_mesh·mud_sled·mud_heap_mesh(sea), 연장 hold_tool("joseh"), home.gd build_house_giwa(기와 몸채·사랑채, 기와 얹은 돌담과 대문, 디딤돌, 장독대 일곱 독), 목수 놀이 3단계(공사판 맞배지붕에 기와를 던져 올려 암키와 12장 → 수키와 10장과 용마루, roof_site_setup·throw_tile·giwa_tile_mesh), make_room_giwa(달항아리, 매화 족자). 테스트 house4
 
 예상 플레이 시간: 2단계 약 15분, 3단계 약 30분, 4단계 약 45분 → **모두 약 +90분**.

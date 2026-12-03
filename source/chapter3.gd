@@ -62,6 +62,7 @@ func build_chapter() -> void:
 	make_sea()
 	make_shore_village()
 	make_rock_fishing()
+	make_mat_spots_ch3()
 	make_tales()
 	make_wild_spots("ch3")
 	make_undersea()
@@ -394,6 +395,9 @@ func make_shore_village() -> void:
 	for i in 26:
 		var p := Vector2(r.randf_range(-36, 36), r.randf_range(SHORE_Z - 2.0, 8.0))
 		if absf(p.x) < 6.0:
+			continue
+		# 내 집 재료 자리(갯흙밭, 굴 바위)는 비워 둬요
+		if p.distance_to(MAT_MUD_POS) < 3.0 or p.distance_to(MAT_SHELL_POS) < 2.5:
 			continue
 		var sz := Vector3(r.randf_range(0.6, 1.8), r.randf_range(0.4, 1.0), r.randf_range(0.6, 1.5))
 		rocks.append([on_ground(p.x, p.y, sz.y * 0.3), sz, stone_color(r)])
@@ -3154,3 +3158,10 @@ void fragment() {
 	shore_wash = mi
 
 var shore_wash: MeshInstance3D
+
+# ---------- 내 집 고치기 재료 자리 (2026-12-04, docs/house_plan.md 6-3): 갯흙밭, 굴 바위 ----------
+const MAT_MUD_POS := Vector2(28.5, -2.6)     # 조개 캐는 갯벌 동쪽, 물 빠진 갯흙밭
+const MAT_SHELL_POS := Vector2(-14.6, -5.0)  # 갯바위 낚시터 동쪽 물가 바위
+func make_mat_spots_ch3() -> void:
+	make_mat_spot(on_ground(MAT_MUD_POS.x, MAT_MUD_POS.y), "mud", tr("갯흙밭"))
+	make_mat_spot(on_ground(MAT_SHELL_POS.x, MAT_SHELL_POS.y), "shell", tr("굴 바위"))
