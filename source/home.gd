@@ -678,6 +678,7 @@ func talk_granny() -> void:
 			[g, tr("서북쪽 버드나무 길을 따라가면 흥부네 마을이야. 이 책을 들고 다녀오렴.")],
 		], func():
 			met_granny = true
+			update_moksu()
 			update_guide()
 			earn(10)
 			float_text(tr("이야기 책을 받았어요!"), get_viewport().get_visible_rect().size * Vector2(0.5, 0.4), Color(1.0, 0.85, 0.4))
@@ -1697,9 +1698,9 @@ func apply_house_stage() -> void:
 	build_house_body()
 	rebuild_room()
 
-# 목수 영감: 흥부와 놀부를 끝내면 내 집 앞에 와 있어요
+# 목수 영감: 할머니께 인사하면(예전 저장은 흥부와 놀부를 끝냈어도) 내 집 앞에 와 있어요 (2026-12-03 사용자 결정: 처음부터 집 고치기 목표를 알려 주게)
 func update_moksu() -> void:
-	if not tales.has("ch1"):
+	if not met_granny and not tales.has("ch1"):
 		return
 	if npcs.has("moksu"):
 		return
@@ -1749,6 +1750,9 @@ func talk_moksu() -> void:
 				start_house_work(next))
 		return
 	var lines := [[who, tr("나는 흥부네 박에서 나와 기와집을 지어 준 목수일세. 자네 집도 내가 손봐 주지.")]]
+	if not tales.has("ch1"):
+		lines = [[who, tr("나는 이 고을 저 고을 집을 고쳐 주는 떠돌이 목수일세. 비 새는 자네 집이 눈에 밟혀 들렀지.")],
+			[who, tr("재료와 엽전, 이야기 조각을 모아 오면 내가 뚝딱 고쳐 주겠네.")]]
 	var parts := []
 	for m in miss:
 		parts.append("%s %d/%d" % [m[0], m[1], m[2]])
