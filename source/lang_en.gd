@@ -1515,4 +1515,6 @@ const EN := {
 	"도감의 한 마을 칸(물고기·약초)을 다 채우면 어탁 액자와 약초 채반이,\n한 이야기의 조각을 다 모으면 두루마리가 이 선반에 놓여요.": "Fill a village's fish or herb page in the guidebook for a fish print or herb sieve,\nand collect all of a story's pieces for a scroll on these shelves.",
 	"나는 이 고을 저 고을 집을 고쳐 주는 떠돌이 목수일세. 비 새는 자네 집이 눈에 밟혀 들렀지.": "I'm a wandering carpenter who fixes houses from village to village. Your leaky house caught my eye, so I stopped by.",
 	"재료와 엽전, 이야기 조각을 모아 오면 내가 뚝딱 고쳐 주겠네.": "Bring me materials, coins and story pieces, and I'll fix it up in no time.",
+	"나무못이 장부 구멍에 들어갈 때 톡!": "Tap when the wooden peg reaches the joint hole!",
+	"대패질": "Planing",
 }

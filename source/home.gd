@@ -1776,11 +1776,225 @@ func start_house_work(stage: int) -> void:
 	if stage == 3:
 		# 넓은 초가: 주춧돌 위에 기둥을 세우고(1단계) 대패로 서까래를 다듬어요(2단계)
 		cfg = {"world": true, "art": "world", "title": tr("영차! 주춧돌 위에 기둥을 세워요\n목수 영감 박자에 맞춰 톡!"), "goal": 8, "bpm": 96, "bad_ratio": 0.0, "note": tr("쿵"), "unit": tr("기둥"),
-			"rounds": [{"goal": 10, "bpm": 108, "round_text": tr("기둥을 다 세웠어요! 이제 대패질"), "title": tr("스윽스윽! 대패로 서까래를 다듬어요\n조금 더 빨라져요")}]}
+			"rounds": [{"goal": 10, "bpm": 108, "round_text": tr("기둥을 다 세웠어요! 이제 대패질"), "unit": tr("대패질"), "title": tr("스윽스윽! 대패로 서까래를 다듬어요\n조금 더 빨라져요")}]}
+	# 집 서쪽 빈터에 작은 공사판을 차리고(scene "build"), 단계가 바뀌어도 다시 차려요
+	cfg["scene"] = "build"
+	cfg["stage"] = stage
+	cfg["lane"] = "wood"
 	start_game("rhythm", cfg, func(ok: bool, _good: bool):
 		house_work_done(ok, stage))
-	world_game_begin(HOUSE_POS + Vector3(2.2, 0, -5.0), HOUSE_POS, HOUSE_POS + Vector3(5.5, 3.6, -10.0), HOUSE_POS + Vector3(0, 1.4, 0), null)
-	hold_tool("mallet")
+
+# ---------- 목수 놀이 3D 공사판 (2026-12-03 사용자 요청: 2D 같던 집짓기 놀이를 입체로) ----------
+# 2단계: 볏짚을 한 단씩 엮어 이엉 두루마리를 늘려요. 3단계 [1/2]: 주춧돌 여덟 개 위에 기둥이 하나씩 쑥 서고 줄이 차면 도리가 얹혀요.
+# 3단계 [2/2]: 다 세운 뼈대 앞 받침대 위 서까래를 대패로 밀면 대팻밥이 말려 날고, 셋마다 서까래가 하나씩 뼈대에 걸려요.
+const BUILD_SITE := Vector3(-6.4, 0, 14.0)
+const PILLAR_SPOTS := [Vector3(-1.2, 0, -0.6), Vector3(-0.4, 0, -0.6), Vector3(0.4, 0, -0.6), Vector3(1.2, 0, -0.6),
+	Vector3(-1.2, 0, 0.6), Vector3(-0.4, 0, 0.6), Vector3(0.4, 0, 0.6), Vector3(1.2, 0, 0.6)]
+const PILLAR_H := 2.0
+
+func scene_setup(scene: String) -> void:
+	if scene != "build":
+		return
+	w["scene"] = scene
+	var stage := int(mg_cfg.get("stage", 2))
+	var rnd := int(mg_cfg.get("_round", 0))
+	var site := BUILD_SITE
+	var plane := stage == 3 and rnd == 1
+	w["plane"] = plane
+	var stand := site + (Vector3(0.9, 0, -1.9) if plane else Vector3(1.7, 0, -1.2))
+	var cam_at := site + Vector3(-0.1, 1.25, -0.4)
+	world_game_begin(stand, site + (Vector3(0.0, 0, -1.4) if plane else Vector3(0.4, 0, -0.3)), site + Vector3(2.3, 3.3, -6.6), cam_at, null)
+	if not plane:
+		hold_tool("mallet")
+	if npcs.has("moksu"):
+		world_move(npcs["moksu"], site + Vector3(-1.9, 0, -1.3), site + Vector3(-1.0, 0, -0.4))
+		var mal := Node3D.new()
+		world_node(mal)
+		add_mcyl(mal, wood_mat, 0.025, 0.03, 0.55, Vector3(0, 0.27, 0))
+		var head := add_mcyl(mal, make_color(Color(0.6, 0.44, 0.27)), 0.07, 0.07, 0.2, Vector3(0, 0.55, 0))
+		head.rotation.x = PI / 2.0
+		w["moksu_mallet"] = mal
+	# 땅에 깐 공사판 흙과 연장
+	var ground := Node3D.new()
+	ground.position = site
+	world_node(ground)
+	kit_instance(ground, mud_patch_mesh(), Vector3(0.3, 0, 0.6)).scale = Vector3(1.6, 0.4, 1.3)
+	w["pieces"] = []
+	if stage == 2:
+		# 볏짚 단을 받침대 위에 나란히 눕혀 엮어요 (한 번 칠 때마다 한 단)
+		add_mbox(ground, plank_mat, Vector3(2.8, 0.08, 0.9), Vector3(0, 0.36, 0))
+		for sx in [-1.2, 1.2]:
+			for sz in [-0.35, 0.35]:
+				add_mbox(ground, dark_wood_mat, Vector3(0.08, 0.34, 0.08), Vector3(sx, 0.17, sz))
+		w["straw_n"] = 0
+		return
+	# 주춧돌 여덟 개
+	var stones := []
+	for p in PILLAR_SPOTS:
+		stones.append([p + Vector3(0, 0.09, 0), Vector3(0.36, 0.2, 0.36), Color(0.66, 0.64, 0.6)])
+	add_rocks(ground, stones, stone_blob_mat)
+	if plane:
+		# 기둥과 도리는 이미 다 섰어요
+		for i in PILLAR_SPOTS.size():
+			build_pillar(ground, i, false)
+		for row in 2:
+			build_beam(ground, row, false)
+		# 대패질할 서까래: 두 받침대(삼각 다리) 위 껍질 그대로인 통나무
+		for sx in [-0.9, 0.9]:
+			for k in [-1.0, 1.0]:
+				var leg := add_mcyl(ground, dark_wood_mat, 0.03, 0.035, 0.75, Vector3(sx, 0.33, -1.5 + k * 0.12))
+				leg.rotation.x = k * 0.35
+		var raft := Node3D.new()
+		raft.position = Vector3(0, 0.72, -1.5)
+		ground.add_child(raft)
+		var rm := add_mcyl(raft, make_color(Color(0.45, 0.32, 0.2)), 0.08, 0.09, 2.4, Vector3.ZERO)
+		rm.rotation.z = PI / 2.0
+		w["raft_mat"] = rm.material_override
+		# 대패: 나무 몸통에 손잡이와 쇠 날
+		var pl := Node3D.new()
+		pl.position = Vector3(-0.9, 0.85, -1.5)
+		ground.add_child(pl)
+		add_mbox(pl, wood_mat, Vector3(0.32, 0.08, 0.1), Vector3.ZERO)
+		add_mbox(pl, dark_wood_mat, Vector3(0.05, 0.08, 0.16), Vector3(-0.06, 0.06, 0))
+		add_mbox(pl, make_color(Color(0.75, 0.77, 0.8)), Vector3(0.02, 0.06, 0.08), Vector3(0.02, 0.02, 0))
+		w["plane_node"] = pl
+		w["plane_x"] = -0.9
+		w["rafters"] = 0
+	w["ground"] = ground
+
+# 기둥 하나: 둥근 나무 기둥, 아래는 주춧돌 위, 위에 장부 머리
+func build_pillar(ground: Node3D, i: int, animate: bool) -> void:
+	var p: Vector3 = PILLAR_SPOTS[i]
+	var post := Node3D.new()
+	post.position = p + Vector3(0, 0.18, 0)
+	ground.add_child(post)
+	var c := add_mcyl(post, wood_mat, 0.085, 0.1, PILLAR_H, Vector3(0, PILLAR_H / 2.0, 0))
+	(c.mesh as CylinderMesh).radial_segments = 14
+	add_mbox(post, dark_wood_mat, Vector3(0.14, 0.12, 0.14), Vector3(0, PILLAR_H + 0.04, 0))
+	if animate:
+		post.scale = Vector3(1, 0.05, 1)
+		post.create_tween().tween_property(post, "scale", Vector3.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		burst3d(ground.global_position + p + Vector3(0, 0.25, 0), Color(0.75, 0.66, 0.5), 12)
+
+# 줄마다 기둥 넷 위에 걸치는 도리
+func build_beam(ground: Node3D, row: int, animate: bool) -> void:
+	var z: float = PILLAR_SPOTS[row * 4].z
+	var bm := add_mcyl(ground, wood_mat, 0.09, 0.09, 2.9, Vector3(0, PILLAR_H + 0.3, z))
+	bm.rotation.z = PI / 2.0
+	if animate:
+		var to := bm.position
+		bm.position = to + Vector3(0, 1.2, 0)
+		bm.create_tween().tween_property(bm, "position", to, 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+func cg_event(kind: String, _info: Dictionary = {}) -> void:
+	if w.get("scene", "") != "build":
+		return
+	if kind == "whiff":
+		w["swing"] = 0.5
+		return
+	if kind not in ["perfect", "good"]:
+		return
+	w["swing"] = 1.0
+	cam_kick = 0.12 if kind == "perfect" else 0.06
+	sfx("land", 0.75 if kind == "perfect" else 0.9)
+	var stage := int(mg_cfg.get("stage", 2))
+	var site := BUILD_SITE
+	if stage == 2:
+		var k := int(w.get("straw_n", 0))
+		w["straw_n"] = k + 1
+		if k < 10:
+			var sh := kit_instance(self, straw_sheaf_mesh(), site + Vector3(-1.2 + k * 0.27, 0.44, 0.0))
+			world_node(sh)
+			sh.rotation = Vector3(PI / 2.0, 0.0, 0.0)
+			pop3d(sh, true)
+			burst3d(sh.global_position + Vector3(0, 0.15, 0), Color(0.92, 0.8, 0.45), 10)
+		return
+	var ground: Node3D = w.get("ground")
+	if ground == null:
+		return
+	if not bool(w.get("plane", false)):
+		var i := mini(mg_count - 1, PILLAR_SPOTS.size() - 1)
+		build_pillar(ground, i, true)
+		if i == 3 or i == 7:
+			build_beam(ground, i / 4, true)
+		return
+	# 대패질: 대패가 서까래를 따라 쓱 밀리고, 대팻밥이 말려 날아요
+	var px := -0.9 if float(w.get("plane_x", -0.9)) > 0.0 else 0.9
+	w["plane_x"] = px
+	var pl: Node3D = w["plane_node"]
+	pl.create_tween().tween_property(pl, "position:x", px, 0.25).set_trans(Tween.TRANS_SINE)
+	for k2 in 3:
+		var sv := MeshInstance3D.new()
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.03
+		tor.outer_radius = 0.045
+		tor.rings = 10
+		tor.ring_segments = 4
+		sv.mesh = tor
+		sv.material_override = make_color(Color(0.96, 0.86, 0.64))
+		world_node(sv)
+		var from := ground.global_position + Vector3(rng.randf_range(-0.8, 0.8), 0.85, -1.5)
+		sv.global_position = from
+		sv.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, 0)
+		var tw := sv.create_tween()
+		tw.tween_property(sv, "global_position", from + Vector3(rng.randf_range(-0.4, 0.4), 0.5, rng.randf_range(-0.4, 0.1)), 0.25).set_ease(Tween.EASE_OUT)
+		tw.tween_property(sv, "global_position", from + Vector3(rng.randf_range(-0.6, 0.6), -0.82, rng.randf_range(-0.5, 0.2)), 0.45).set_ease(Tween.EASE_IN)
+	# 깎을수록 서까래가 뽀얘지고, 셋마다 하나씩 뼈대 위에 걸려요
+	var goal := float(mg_cfg.get("goal", 10))
+	var mat := w.get("raft_mat") as StandardMaterial3D
+	if mat != null:
+		mat.albedo_color = Color(0.45, 0.32, 0.2).lerp(Color(0.86, 0.72, 0.5), clampf(mg_count / goal, 0.0, 1.0))
+	if mg_count % 3 == 0:
+		var rn := int(w.get("rafters", 0))
+		w["rafters"] = rn + 1
+		var x := -1.1 + rn * 0.75
+		for sz in [-1.0, 1.0]:
+			var rf := add_mcyl(ground, make_color(Color(0.86, 0.72, 0.5)), 0.045, 0.05, 1.0, Vector3(x, PILLAR_H + 0.62, sz * 0.32))
+			rf.rotation.x = sz * 1.05
+			pop3d(rf, true)
+
+func scene_pose() -> bool:
+	if w.get("scene", "") != "build":
+		return super()
+	var sw: float = w.get("swing", 0.0)
+	if bool(w.get("plane", false)):
+		# 두 손으로 대패를 잡고 쓱 밀어요
+		var arm := Vector3(-1.05 - 0.25 * sw, 0.3, lerpf(-0.9, -0.25, sw))
+		pose_custom(arm, arm, 0.35 + 0.1 * sw, 0.3)
+	else:
+		var arm2 := Vector3(lerpf(-2.75, -0.95, sw), lerpf(0.12, 0.28, sw), lerpf(-0.55, -0.1, sw))
+		pose_custom(arm2, arm2, lerpf(-0.12, 0.34, sw), 0.18 + sw * 0.15)
+		if tool_node != null:
+			var sh := (bone_world("armL") + bone_world("armR")) * 0.5
+			place_tool((((bone_world("handL") + bone_world("handR")) * 0.5) - sh).normalized() + Vector3(0, 0.3 * (1.0 - sw), 0))
+	return true
+
+# 목수 영감도 박자에 맞춰 메를 들었다 내려쳐요
+func scene_update(delta: float) -> void:
+	super(delta)
+	if w.get("scene", "") != "build" or not npcs.has("moksu") or cg.is_empty():
+		return
+	var body := body_of(npcs["moksu"])
+	if body == null:
+		return
+	var beat: float = cg.get("beat", 0.6)
+	var ph := fposmod(float(cg.get("t", 0.0)), beat) / beat
+	var up := smoothstep(0.15, 0.85, ph)
+	var arm := Vector3(lerpf(-0.9, -2.6, up), 0.2, lerpf(-0.15, -0.6, up))
+	pose_other(body, Vector3(-0.6, 0.35, -0.5), arm, lerpf(0.3, -0.05, up), [-0.3, 0.45, -0.1, 0.3])
+	var mal: Node3D = w.get("moksu_mallet")
+	if mal != null and is_instance_valid(mal) and body.has_meta("bones"):
+		var skel: Skeleton3D = body.get_meta("skel")
+		var bones: Dictionary = body.get_meta("bones")
+		if bones.has("handR") and bones.has("foreR"):
+			var hand := skel.global_transform * skel.get_bone_global_pose(int((bones["handR"] as Array)[0])).origin
+			var fore := skel.global_transform * skel.get_bone_global_pose(int((bones["foreR"] as Array)[0])).origin
+			var y := (hand - fore).normalized()
+			var x := y.cross(Vector3.UP if absf(y.y) < 0.95 else Vector3.FORWARD).normalized()
+			mal.global_transform = Transform3D(Basis(x, y, x.cross(y).normalized()), hand - y * 0.1)
+	if ph < float(w.get("m_ph", 0.0)):
+		burst3d(BUILD_SITE + Vector3(-1.2, 0.3, -0.6), Color(0.8, 0.7, 0.55), 5)
+	w["m_ph"] = ph
 
 func house_work_done(ok: bool, stage: int) -> void:
 	var who := tr("목수 영감")

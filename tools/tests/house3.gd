@@ -93,8 +93,19 @@ func _ready() -> void:
 	m.start_house_work(3)
 	await get_tree().create_timer(0.5).timeout
 	check(m.mg_active and m.mg_type == "rhythm" and m.mg_round_total == 2, "two-round carpenter game")
+	check(m.mg_world and m.w.get("scene", "") == "build" and m.tool_kind == "mallet", "3D build site with mallet")
+	var g0: int = (m.w["ground"] as Node3D).get_child_count()
+	m.mg_count = 1
+	m.cg_event("perfect")
+	await get_tree().create_timer(0.5).timeout
+	check((m.w["ground"] as Node3D).get_child_count() == g0 + 1, "a pillar rises on a hit")
 	m.end_game(true)
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.5).timeout
+	check(m.mg_active and m.mg_world and bool(m.w.get("plane", false)), "round 2 is planing at the build site")
+	m.mg_count = 3
+	m.cg_event("good")
+	await get_tree().create_timer(0.5).timeout
+	check(int(m.w.get("rafters", 0)) == 1, "every third stroke hangs a rafter")
 	if m.mg_active:
 		m.end_game(true)
 		await get_tree().create_timer(1.0).timeout
