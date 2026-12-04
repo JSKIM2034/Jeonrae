@@ -122,6 +122,7 @@ func build_chapter() -> void:
 	make_tales()
 	make_npc("storyteller", tr("이야기꾼 할머니"), Color.WHITE, GRANNY_POS, 1.0, true)
 	npcs["storyteller"].rotation.y = -0.5
+	make_neighbors()
 
 # ---------- 이야기 조각 (collect_plan.md 7장: 이야기골 5조각) ----------
 # 0 할머니 집 장독대 옆, 1 정자나무 뒤(등불이 하나라도 켜지면), 2 서쪽 빈 집터 안,
@@ -486,6 +487,8 @@ func make_lots() -> void:
 
 func lot_text(li: int) -> String:
 	var tale: String = LOTS[li][1]
+	if tale == "ch1" and tales.has(tale):
+		return tr("흥부네 집")
 	if tale != "" and tales.has(tale):
 		return tr("이사 올\n준비 중")
 	return tr("빈 집터")
@@ -697,6 +700,8 @@ func update_quest_text() -> void:
 		t = tr("정자나무 아래 이야기꾼 할머니께 인사하기")
 	elif not tales.has("ch1"):
 		t = tr("서북쪽 버드나무 길 끝 빛나는 동그라미로 흥부네 마을 가기")
+	elif nb_waiting() != "":
+		t = tr("%s 이웃 집에 들러 보기 (부탁이 기다려요)") % NB_NAMES[nb_waiting()]
 	else:
 		t = tr("이야기골을 둘러보기. 이야기를 끝낼 때마다 정자나무 등불이 켜져요")
 	quest_label.text = tr("할 일: %s\n엽전 %d냥 | 되찾은 이야기 %d/3") % [t, shown_coins, tales_count()]
@@ -743,6 +748,8 @@ func talk_to(id: String) -> void:
 		talk_granny()
 	elif id == "moksu":
 		talk_moksu()
+	elif nb_home_of(id) != "":
+		talk_neighbor(id)
 
 func talk_granny() -> void:
 	var g := tr("이야기꾼 할머니")
@@ -817,7 +824,9 @@ func look_at_thing(id: String) -> void:
 		var li := int(id.substr(3))
 		var tale: String = LOTS[li][1]
 		var names := {"ch1": tr("흥부네 식구"), "ch2": tr("오누이"), "ch3": tr("토끼와 자라")}
-		if tale != "" and tales.has(tale):
+		if tale == "ch1" and tales.has(tale):
+			say([["", tr("흥부네 집. 지붕 위로 박 덩굴이 올라갔다. 흥부네 식구와 쌓은 정: %d") % int(nb_of("ch1")["heart"])]], Callable())
+		elif tale != "" and tales.has(tale):
 			say([["", tr("빈 집터. 팻말에 “%s 이사 올 자리”라고 새로 적혀 있다. (이사는 준비 중)") % names[tale]]], Callable())
 		else:
 			say([["", tr("돌 기단만 남은 빈 집터. 이야기를 되찾으면 누군가 이사 올 자리래요.")]], Callable())
@@ -1547,13 +1556,17 @@ func use_room(id: String) -> void:
 			if house_stage <= 1:
 				ask("", tr("해진 거적에 누워 한숨 잘까요?"), [tr("아침까지 자기"), tr("밤이 될 때까지 쉬기"), tr("그만두기")], func(i: int):
 					if i == 0:
-						show_card(tr("목침을 베고 웅크려 잤어요.\n벽 틈으로 바람이 숭숭...\n\n언젠가 이 집을 꼭 고쳐야지!"), 1.0, 2.2, func(): set_home_night(false))
+						show_card(tr("목침을 베고 웅크려 잤어요.\n벽 틈으로 바람이 숭숭...\n\n언젠가 이 집을 꼭 고쳐야지!"), 1.0, 2.2, func():
+							set_home_night(false)
+							nb_new_day())
 					elif i == 1:
 						show_card(tr("까무룩 잠들었다 깨어 보니\n창호지 구멍으로 달빛이 들어와요."), 1.0, 2.2, func(): set_home_night(true)))
 			else:
 				ask("", tr("이부자리에 누워 한숨 잘까요?"), [tr("아침까지 자기"), tr("밤이 될 때까지 쉬기"), tr("그만두기")], func(i: int):
 					if i == 0:
-						show_card(tr("포근한 이불 속에서\n옛이야기 꿈을 꾸었어요.\n\n개운하게 일어났어요!"), 1.0, 2.2, func(): set_home_night(false))
+						show_card(tr("포근한 이불 속에서\n옛이야기 꿈을 꾸었어요.\n\n개운하게 일어났어요!"), 1.0, 2.2, func():
+							set_home_night(false)
+							nb_new_day())
 					elif i == 1:
 						show_card(tr("까무룩 잠들었다 깨어 보니\n창호지 너머로 달빛이 환해요."), 1.0, 2.2, func(): set_home_night(true)))
 		"shelf":
@@ -2376,3 +2389,276 @@ func refresh_mat_piles() -> void:
 	for i in shells:
 		var sp := kit_instance(pile_root, shell_pile_mesh(), Vector3(-0.3 + i * 0.42, 0, 0.85))
 		sp.rotation.y = i * 1.9
+
+# ---------- 이사 온 이웃과 날마다 부탁 (2026-12-05, 작업 순서 C, docs/neighbor_plan.md) ----------
+# 흥부와 놀부를 끝내면 흥부네 식구(흥부, 첫째, 막내)가 서쪽 빈 집터로 이사 와요. 부탁 틀은 core.gd "이사 온 이웃"
+# 정이 3·6·10이 되면 이웃 집이 바뀌어요: 박 하나 더와 제비 둥지 → 마당 평상 → 처마 등불과 박 덩굴
+var nb_marks := {}      # 사람 id: 머리 위 "!" 표시
+var nb_decor := {}      # 이야기 id: 정 단계 꾸밈 (다시 지을 때 지워요)
+var nb_house := {}      # 이야기 id: 이웃 집 몸채
+var nb_talk_i := 0
+const NB_LEVEL_SAY_KO := {"ch1": [
+	["얘야, 네 덕에 이사 온 집이 금세 정이 들었구나.", "지붕에 박이 하나 더 열렸단다. 처마 밑엔 제비도 다시 둥지를 틀었지 뭐냐."],
+	["마당에 평상을 하나 놓았단다. 오가다 쉬어 가렴.", "아이들이 너만 오면 좋아서 펄쩍펄쩍 뛴단다."],
+	["얘야, 이제 너는 우리 식구나 마찬가지다.", "처마에 등불을 달고 울타리엔 박 덩굴을 올렸단다. 밤에도 길 잃지 말라고."],
+]}
+
+func nb_home_of(id: String) -> String:
+	for home in NEIGHBORS:
+		if tales.has(home) and (NEIGHBORS[home]["people"] as Array).has(id):
+			return home
+	return ""
+
+func make_neighbors() -> void:
+	for home in NEIGHBORS:
+		if tales.has(home):
+			build_nb_house(home)
+			nb_refresh(home)
+	refresh_nb_marks()
+
+func build_nb_house(home: String) -> void:
+	var c: Vector3 = LOTS[int(NEIGHBORS[home]["lot"])][0]
+	if home == "ch1":
+		# 흥부네: 문이 동쪽(마을 길)을 보는 초가, 지붕 위 박
+		var h := make_house(c + Vector3(-0.4, 0, 0), Vector3(4.2, 2.7, 3.3), Color(0.94, 0.89, 0.78), Color(0.82, 0.7, 0.4), "thatch")
+		h.rotation.y = PI / 2.0
+		nb_house[home] = h
+		var g := kit_instance(h, gourd_mesh(Color(0.86, 0.92, 0.7)), Vector3(0.5, 3.45, 0.75))
+		g.scale = Vector3.ONE * 0.7
+		var r := RandomNumberGenerator.new()
+		r.seed = 404
+		var jars := StaticBody3D.new()
+		jars.position = c + Vector3(-1.4, 0, 2.9)
+		add_child(jars)
+		make_jar(jars, Vector3.ZERO, 0.6, Color(0.44, 0.27, 0.17))
+		make_jar(jars, Vector3(0.55, 0, 0.2), 0.45, Color(0.47, 0.29, 0.18))
+		make_npc("heungbu", tr("흥부"), Color(0.85, 0.6, 0.35), c + Vector3(3.6, 0, -0.9), 1.0, true)
+		make_npc("kid1", tr("첫째"), Color(0.95, 0.75, 0.5), c + Vector3(3.3, 0, 1.6), 0.7, true)
+		make_npc("kid2", tr("막내"), Color(0.98, 0.82, 0.6), c + Vector3(4.5, 0, 0.6), 0.55, true)
+		for id in ["heungbu", "kid1", "kid2"]:
+			npcs[id].rotation.y = PI / 2.0
+	build_nb_decor(home)
+
+# 정 단계 꾸밈
+func build_nb_decor(home: String) -> void:
+	if nb_decor.has(home) and is_instance_valid(nb_decor[home]):
+		(nb_decor[home] as Node).queue_free()
+	var lv := nb_level(home)
+	var h: Node3D = nb_house[home]
+	var root := Node3D.new()
+	h.add_child(root)
+	nb_decor[home] = root
+	var c: Vector3 = LOTS[int(NEIGHBORS[home]["lot"])][0]
+	if home != "ch1":
+		return
+	# (집 안쪽 좌표: +z 가 문 앞 동쪽)
+	if lv >= 1:
+		var g := kit_instance(root, gourd_mesh(Color(0.9, 0.94, 0.76)), Vector3(-0.8, 3.4, 0.8))
+		g.scale = Vector3.ONE * 0.6
+		var nest := Node3D.new()
+		nest.position = Vector3(1.35, 2.0, 1.95)
+		nest.scale = Vector3.ONE * 1.3
+		root.add_child(nest)
+		add_mbox(nest, dark_wood_mat, Vector3(0.7, 0.06, 0.45), Vector3(0, -0.22, 0))
+		kit_instance(nest, nest_mesh())
+	if lv >= 2:
+		make_bench(c + Vector3(2.8, 0, -3.0), 0.2)
+		var b := get_child(get_child_count() - 1)
+		b.reparent(root)
+	if lv >= 3:
+		add_lantern(root, Vector3(-1.2, 1.95, 2.05))
+		add_lantern(root, Vector3(1.0, 1.95, 2.05))
+		# 집 양옆 담 밑에 박 덩굴
+		for k in 4:
+			var side := -1.0 if k < 2 else 1.0
+			var vg := kit_instance(root, gourd_mesh(Color(0.84, 0.9, 0.66)), Vector3(side * 2.75, 0.0, -0.7 + (k % 2) * 1.3))
+			vg.scale = Vector3.ONE * 0.34
+			vg.rotation.y = k * 1.3
+
+# 쉬던 이웃: 아침까지 잤거나 다른 마을에 다녀왔으면 새 부탁을 골라 둬요
+func nb_refresh(home: String) -> void:
+	var d := nb_of(home)
+	if not d["met"]:
+		return
+	if (d["st"] == "rest" or int(d["i"]) < 0) and nb_fresh(home):
+		var i := nb_pick(home)
+		if i >= 0:
+			d["i"] = i
+			d["st"] = ""
+			save_nb()
+
+# 머리 위 "!": 새 부탁, 다 모았거나 다 전해서 돌아왔을 때, 처음 인사할 때
+func nb_wants(id: String) -> bool:
+	var home := nb_home_of(id)
+	if home == "":
+		return false
+	var d := nb_of(home)
+	if not d["met"]:
+		return id == NEIGHBORS[home]["giver"]
+	var r := nb_req(home)
+	if r.is_empty() or r["who"] != id:
+		return false
+	return d["st"] == "" or d["st"] == "given" or (d["st"] == "asked" and nb_has_all(r))
+
+func refresh_nb_marks() -> void:
+	for home in NEIGHBORS:
+		if not tales.has(home):
+			continue
+		for id in NEIGHBORS[home]["people"]:
+			if not npcs.has(id):
+				continue
+			if not nb_marks.has(id):
+				var lab := Label3D.new()
+				lab.text = "!"
+				lab.font = font
+				lab.font_size = 170
+				lab.modulate = Color(1.0, 0.88, 0.25)
+				lab.outline_size = 22
+				lab.outline_modulate = Color(0.3, 0.14, 0.04)
+				lab.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				lab.no_depth_test = true
+				# 아이는 작게 만든 몸이라 표시 크기와 높이를 되돌려요
+				var sc: float = npcs[id].scale.x
+				lab.scale = Vector3.ONE / sc
+				lab.position.y = 2.6 + 0.95 / sc
+				npcs[id].add_child(lab)
+				nb_marks[id] = lab
+			(nb_marks[id] as Label3D).visible = nb_wants(id)
+
+func nb_new_day() -> void:
+	nb_day += 1
+	save_nb()
+	for home in NEIGHBORS:
+		if tales.has(home):
+			nb_refresh(home)
+	refresh_nb_marks()
+	update_quest_text()
+
+# 기다리는 부탁이 있는 이웃 (할 일 글에)
+func nb_waiting() -> String:
+	for home in NEIGHBORS:
+		if not tales.has(home):
+			continue
+		for id in NEIGHBORS[home]["people"]:
+			if nb_wants(id):
+				return home
+	return ""
+
+func nb_small_talk(id: String) -> String:
+	var lines := []
+	match id:
+		"heungbu":
+			lines = [tr("올봄에도 제비가 돌아왔단다. 착하게 살면 복이 온다는 말, 맞는 말이지?"),
+				tr("흥부네 마을 집은 형님이 가끔 들여다봐 주신단다. 형님도 많이 달라지셨지."),
+				tr("이야기골은 참 조용하고 좋구나. 할머니 이야기 듣는 재미도 있고.")]
+		"kid1":
+			lines = [tr("이야기골 연못엔 달빛 잉어가 산대! 밤에만 나온대."),
+				tr("아빠가 그러는데, 너는 책 속에서 온 아이래. 진짜야?"),
+				tr("나도 크면 아빠처럼 짚신을 잘 삼을 거야.")]
+		_:
+			lines = [tr("정자나무에 등불이 켜지면 너무 예뻐!"),
+				tr("배불러! 이사 오고부터는 밥을 세 그릇씩 먹어."),
+				tr("목수 할아버지가 네 집도 고쳐 준대? 좋겠다!")]
+	nb_talk_i += 1
+	return lines[nb_talk_i % lines.size()]
+
+func talk_neighbor(id: String) -> void:
+	var home := nb_home_of(id)
+	var d := nb_of(home)
+	var name: String = NB_NAMES[id]
+	var giver: String = NEIGHBORS[home]["giver"]
+	var lines := []
+	if not d["met"]:
+		if id != giver:
+			say([[name, tr("아빠한테 먼저 가 봐! 너 오면 할 말이 있대.")]], Callable())
+			return
+		lines.append([name, tr("아니, 네가 아니냐! 덕분에 우리 식구도 이야기골에 새 집을 얻었단다.")])
+		lines.append([name, tr("흥부네 마을 집도 그대로 두고, 여기서도 오가며 살기로 했지.")])
+		lines.append([name, tr("이웃끼리 서로 돕고 살자꾸나. 날마다 한 가지씩 부탁할 일이 생기면 말하마.")])
+		d["met"] = true
+		nb_refresh(home)
+	nb_refresh(home)
+	var r := nb_req(home)
+	if r.is_empty():
+		lines.append([name, nb_small_talk(id)])
+		if id == giver:
+			lines.append(["", tr("(오늘 부탁은 다 들어줬어요. 내 집 잠자리에서 아침까지 자거나 다른 마을에 다녀오면 새 부탁이 생겨요)")])
+		say(lines, func(): save_nb())
+		return
+	if r["who"] != id:
+		lines.append([name, nb_small_talk(id)])
+		lines.append(["", tr("(%s의 부탁이 기다리고 있어요)") % NB_NAMES[r["who"]]])
+		say(lines, func(): save_nb())
+		return
+	var t: Dictionary = NB_TEXT[r["id"]]
+	match String(d["st"]):
+		"":
+			for l in t["ask"]:
+				lines.append([name, l])
+			d["st"] = "carry" if r.has("deliver") else "asked"
+			lines.append(["", tr("부탁을 받았어요: %s\n(도감 \"부탁\" 쪽에서 볼 수 있어요)") % nb_need_text(r)])
+			save_nb()
+			say(lines, func():
+				sfx("good")
+				refresh_nb_marks()
+				update_quest_text())
+		"asked":
+			if nb_has_all(r):
+				if not lines.is_empty():
+					say(lines, func(): talk_neighbor(id))
+					return
+				ask(name, tr("(부탁받은 것을 모두 가지고 있어요: %s)") % nb_need_text(r), [tr("드리기"), tr("다음에")], func(i: int):
+					if i == 0:
+						nb_finish(home, r))
+			else:
+				lines.append([name, tr("부탁한 것 잊지 않았지? 천천히 구해 오렴.")])
+				lines.append(["", nb_need_text(r) + "\n" + nb_where_text(r)])
+				say(lines, Callable())
+		"carry":
+			lines.append([name, tr("부탁한 것 잊지 않았지? 천천히 다녀오렴.")])
+			lines.append(["", nb_need_text(r)])
+			say(lines, Callable())
+		"given":
+			if not lines.is_empty():
+				say(lines, func(): nb_finish(home, r))
+			else:
+				nb_finish(home, r)
+
+func nb_finish(home: String, r: Dictionary) -> void:
+	var d := nb_of(home)
+	for n in r.get("need", []):
+		var key: String = n[0] + "." + n[1]
+		req_given[key] = int(req_given.get(key, 0)) + int(n[2])
+	save_requests()
+	var lv0 := nb_level(home)
+	d["heart"] = int(d["heart"]) + 1
+	d["st"] = "rest"
+	d["last"] = int(d["i"])
+	d["trip"] = trips
+	d["day"] = nb_day
+	var lv := nb_level(home)
+	save_nb()
+	var t: Dictionary = NB_TEXT[r["id"]]
+	var who: String = NB_NAMES[r["who"]]
+	var lines := []
+	for l in t["thanks"]:
+		lines.append([who, l])
+	var bonus := 0
+	lines.append(["", tr("%s 이웃과 정이 들었어요! (정 %d)") % [NB_NAMES[home], int(d["heart"])]])
+	if lv > lv0:
+		var giver: String = NB_NAMES[NEIGHBORS[home]["giver"]]
+		for l in NB_LEVEL_SAY_KO[home][lv - 1]:
+			lines.append([giver, tr(l)])
+		bonus = int(NB_LEVEL_COINS[lv - 1])
+		lines.append(["", tr("이웃 집이 달라졌어요! 정 %d단계 (덤 엽전 %d냥)") % [lv, bonus]])
+	elif lv < NB_LEVELS.size():
+		lines.append(["", tr("정이 %d이 되면 이웃 집이 달라져요.") % int(NB_LEVELS[lv])])
+	say(lines, func():
+		earn(int(r["coins"]) + bonus)
+		sfx("good")
+		burst(get_viewport().get_visible_rect().size * Vector2(0.5, 0.45), Color(1.0, 0.6, 0.6), 16)
+		if lv > lv0:
+			build_nb_decor(home)
+		refresh_nb_marks()
+		update_quest_text()
+		save_progress())
