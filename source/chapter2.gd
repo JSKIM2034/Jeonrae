@@ -523,7 +523,11 @@ const MOM_POS := Vector3(-2.6, 0, 27.4)
 const HOST_POS := Vector3(-9.5, 0, 27.2)
 const COOK_POS := Vector3(-4.5, 0, 37.0)
 const ANBAN_POS := Vector3(3.4, 0, 25.0)
-const GUEST_POS := {"guest1": Vector3(4.8, 0, 32.4), "guest2": Vector3(9.4, 0, 31.6), "guest3": Vector3(6.4, 0, 19.4)}
+# 손님들은 잔치 구경하느라 마을 여기저기 흩어져 있어요 (술래잡기처럼 찾기, 2026-12-06 사용자 요청)
+# 김 서방: 큰 기와집 뒤(북쪽) 나무 옆, 새댁: 동쪽 초가 뒤 나무 그늘, 윤 영감: 마을 북쪽 어귀 장승 옆
+const GUEST_POS := {"guest1": Vector3(-11.8, 0, 16.6), "guest2": Vector3(15.6, 0, 24.0), "guest3": Vector3(2.4, 0, 10.8)}
+const GUEST_HINT_KO := {"guest1": "김 서방은 아까 큰 기와집 뒤로 돌아가던데.", "guest2": "새댁은 아기 재우러 동쪽 초가 뒤 나무 그늘에 갔다네.", "guest3": "윤 영감은 마을 어귀 장승 옆에서 고갯길을 바라보고 계실 걸세."}
+var GUEST_HINT: Dictionary = trd(GUEST_HINT_KO)
 const GUEST_NAME_KO := {"guest1": "김 서방", "guest2": "새댁", "guest3": "윤 영감"}
 var GUEST_NAME: Dictionary = trd(GUEST_NAME_KO)
 # 고개마다 호랑이가 나타나는 자리와, 그 일이 생기는 높이(z)
@@ -562,7 +566,7 @@ func make_story() -> void:
 	make_npc("host", tr("잔칫집 영감"), Color.WHITE, HOST_POS, 1.0, true)
 	make_npc("cook", tr("떡집 할머니"), Color.WHITE, COOK_POS, 1.0, true)
 	for g in GUEST_POS:
-		make_npc(g, GUEST_NAME[g], Color.WHITE, GUEST_POS[g], 1.0, true)
+		make_npc(g, GUEST_NAME[g], Color.WHITE, on_ground(GUEST_POS[g].x, GUEST_POS[g].z), 1.0, true)
 	# 오누이
 	make_npc("oppa", tr("오빠"), Color.WHITE, kids_home["oppa"], 0.72, false)
 	make_npc("nui", tr("누이"), Color.WHITE, kids_home["nui"], 0.66, false)
@@ -1553,11 +1557,18 @@ func talk_host() -> void:
 		if quest == S_ARRIVE:
 			say([[tr("잔칫집 영감"), tr("허허, 오늘은 우리 손녀 돌잔치라네. 저기 떡을 나르는 아주머니께 먼저 인사하게나.")]], Callable())
 			return
+		if quest == S_FEAST and feast["tteok"] and delivered.size() < 3:
+			# 떡 돌리기 중: 아직 못 드린 손님 하나가 어디 있는지 귀띔
+			for g in ["guest1", "guest2", "guest3"]:
+				if not delivered.has(g):
+					say([[tr("잔칫집 영감"), tr("떡을 다 돌렸나? 아직 %d분 남았구먼.") % (3 - delivered.size())], [tr("잔칫집 영감"), GUEST_HINT[g]]], Callable())
+					return
 		say([
 			[tr("잔칫집 영감"), tr("자네가 일손을 보태 준다고? 고맙네!")],
 			[tr("잔칫집 영감"), tr("첫째, 마당 안반에서 떡메를 쳐 주게. 쫄깃해야 하네.")],
 			[tr("잔칫집 영감"), tr("둘째, 아궁이 옆 떡집 할머니가 떡을 쪄 내면 채반으로 받아 주고.")],
 			[tr("잔칫집 영감"), tr("셋째, 그 떡을 손님 세 분께 돌려 주게. 김 서방, 새댁, 윤 영감일세.")],
+			[tr("잔칫집 영감"), tr("다들 잔치 구경한다고 마을 여기저기 흩어져 있으니 잘 찾아보게. 못 찾겠으면 나한테 다시 물어보고.")],
 		], Callable())
 	elif quest == S_END:
 		say([[tr("잔칫집 영감"), tr("오누이가 해와 달이 되었다지? 이제 밤길도 무섭지 않겠구먼.")]], Callable())

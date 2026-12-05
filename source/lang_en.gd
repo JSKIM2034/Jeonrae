@@ -1602,4 +1602,9 @@ const EN := {
 	"흥부네 집": "Heungbu's\nHouse",
 	"흥부네 집. 지붕 위로 박 덩굴이 올라갔다. 흥부네 식구와 쌓은 정: %d": "Heungbu's family house. Gourd vines climb over the roof. Friendship with them: %d",
 	"흥부한테 고맙다고 전해 다오. 다음에 떡 한 시루 쪄서 보내마.": "Tell Heungbu thank you. I'll steam him a whole pot of rice cakes next time.",
+	"다들 잔치 구경한다고 마을 여기저기 흩어져 있으니 잘 찾아보게. 못 찾겠으면 나한테 다시 물어보고.": "They've all wandered around the village enjoying the party, so look carefully. If you can't find someone, come ask me again.",
+	"떡을 다 돌렸나? 아직 %d분 남았구먼.": "Done serving the rice cakes? There are still %d guests left.",
+	"김 서방은 아까 큰 기와집 뒤로 돌아가던데.": "I saw Mr. Kim wander around behind the big tiled house.",
+	"새댁은 아기 재우러 동쪽 초가 뒤 나무 그늘에 갔다네.": "The young bride went to the tree shade behind the east thatched house to put her baby to sleep.",
+	"윤 영감은 마을 어귀 장승 옆에서 고갯길을 바라보고 계실 걸세.": "Old Yun is probably by the village guardian posts, gazing at the mountain pass.",
 }
