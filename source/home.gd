@@ -188,6 +188,7 @@ func start_chapter() -> void:
 	update_lots()
 	set_time_of_day(0.9 if home_night else 0.0)
 	refill_pond_fish()
+	nb_daynight()
 	if in_room():
 		cam_zoom = 0.6
 		cam_zoom_target = 0.6
@@ -489,6 +490,8 @@ func lot_text(li: int) -> String:
 	var tale: String = LOTS[li][1]
 	if tale == "ch1" and tales.has(tale):
 		return tr("흥부네 집")
+	if tale == "ch2" and tales.has(tale):
+		return tr("오누이네 집")
 	if tale != "" and tales.has(tale):
 		return tr("이사 올\n준비 중")
 	return tr("빈 집터")
@@ -701,7 +704,10 @@ func update_quest_text() -> void:
 	elif not tales.has("ch1"):
 		t = tr("서북쪽 버드나무 길 끝 빛나는 동그라미로 흥부네 마을 가기")
 	elif nb_waiting() != "":
-		t = tr("%s 이웃 집에 들러 보기 (부탁이 기다려요)") % NB_NAMES[nb_waiting()]
+		var wid := nb_waiting_id()
+		t = tr("%s 이웃 집에 들러 보기 (부탁이 기다려요)") % NB_NAMES[nb_home_of(wid)]
+		if nb_night_only(wid) and not home_night:
+			t += tr(" · %s는 밤에만 나와요") % NB_NAMES[wid]
 	else:
 		t = tr("이야기골을 둘러보기. 이야기를 끝낼 때마다 정자나무 등불이 켜져요")
 	quest_label.text = tr("할 일: %s\n엽전 %d냥 | 되찾은 이야기 %d/3") % [t, shown_coins, tales_count()]
@@ -826,6 +832,8 @@ func look_at_thing(id: String) -> void:
 		var names := {"ch1": tr("흥부네 식구"), "ch2": tr("오누이"), "ch3": tr("토끼와 자라")}
 		if tale == "ch1" and tales.has(tale):
 			say([["", tr("흥부네 집. 지붕 위로 박 덩굴이 올라갔다. 흥부네 식구와 쌓은 정: %d") % int(nb_of("ch1")["heart"])]], Callable())
+		elif tale == "ch2" and tales.has(tale):
+			say([["", tr("오누이네 집. 오빠는 낮에, 누이는 밤에 집 앞에 나와 있대요. 오누이와 쌓은 정: %d") % int(nb_of("ch2")["heart"])]], Callable())
 		elif tale != "" and tales.has(tale):
 			say([["", tr("빈 집터. 팻말에 “%s 이사 올 자리”라고 새로 적혀 있다. (이사는 준비 중)") % names[tale]]], Callable())
 		else:
@@ -1618,6 +1626,8 @@ func set_home_night(on: bool) -> void:
 	home_night = on
 	set_time_of_day(0.9 if on else 0.0)
 	refill_pond_fish()
+	nb_daynight()
+	update_quest_text()
 	save_progress()
 
 # ---------- 이야기골 연못 뜰채 놀이 (collect_plan.md: 송사리·각시붕어·납자루·달빛 잉어) ----------
@@ -2401,7 +2411,47 @@ const NB_LEVEL_SAY_KO := {"ch1": [
 	["얘야, 네 덕에 이사 온 집이 금세 정이 들었구나.", "지붕에 박이 하나 더 열렸단다. 처마 밑엔 제비도 다시 둥지를 틀었지 뭐냐."],
 	["마당에 평상을 하나 놓았단다. 오가다 쉬어 가렴.", "아이들이 너만 오면 좋아서 펄쩍펄쩍 뛴단다."],
 	["얘야, 이제 너는 우리 식구나 마찬가지다.", "처마에 등불을 달고 울타리엔 박 덩굴을 올렸단다. 밤에도 길 잃지 말라고."],
+], "ch2": [
+	["우리 집 옆에 수수를 한 이랑 심었어.", "수숫대가 빨갛게 물들면 그날 생각이 나. 그래도 이젠 하나도 안 무서워. 네가 자주 와 주니까."],
+	["마당 감나무에 동아줄을 하나 매어 뒀어. 그네처럼 타고 놀아도 돼!", "하늘에서 내려온 동아줄처럼 튼튼하게 꼬았어."],
+	["처마에 등불을 달고 마당엔 멍석을 깔았어.", "밤에 멍석에 누우면 우리 집 위로 별 일곱 개가 반짝여. 밤에 놀러 와, 같이 별 찾자!"],
 ]}
+# 처음 인사 (이웃마다, 말 거는 사람마다)
+const NB_GREET_KO := {
+	"heungbu": ["아니, 네가 아니냐! 덕분에 우리 식구도 이야기골에 새 집을 얻었단다.", "흥부네 마을 집도 그대로 두고, 여기서도 오가며 살기로 했지.", "이웃끼리 서로 돕고 살자꾸나. 날마다 한 가지씩 부탁할 일이 생기면 말하마."],
+	"oppa": ["어! 고갯길에서 우리를 도와준 아이다!", "고갯마루 오두막 대신 이야기골에 새 집이 생겼어. 이제 엄마 기다리며 떨지 않아도 돼.", "나는 낮에, 누이는 밤에 집 앞에 있어. 부탁할 게 생기면 말할게!"],
+	"nui": ["어, 너구나! 밤인데도 놀러 와 줬네.", "우리 이야기골로 이사 왔어. 오빠는 해님이었으니까 낮에, 나는 달님이었으니까 밤에 나와.", "부탁할 게 생기면 말할게. 오빠한테도 인사해 줘!"],
+}
+
+# 낮·밤에 따라 오누이가 집 앞에 나와요. 별 일곱 개는 정 10 꾸밈에서 밤에만 보여요
+var nb_stars: Node3D
+func nb_daynight() -> void:
+	for home in NEIGHBORS:
+		if not tales.has(home):
+			continue
+		for id in NEIGHBORS[home]["people"]:
+			if not npcs.has(id):
+				continue
+			var n: Node3D = npcs[id]
+			if nb_night_only(id):
+				n.visible = home_night
+			elif nb_day_only(id):
+				n.visible = not home_night
+	if nb_stars != null and is_instance_valid(nb_stars):
+		nb_stars.visible = home_night
+
+func nb_waiting_id() -> String:
+	var later := ""
+	for home in NEIGHBORS:
+		if not tales.has(home):
+			continue
+		for id in NEIGHBORS[home]["people"]:
+			if nb_wants(id):
+				if npcs.has(id) and (npcs[id] as Node3D).visible:
+					return id
+				if later == "":
+					later = id
+	return later
 
 func nb_home_of(id: String) -> String:
 	for home in NEIGHBORS:
@@ -2437,6 +2487,18 @@ func build_nb_house(home: String) -> void:
 		make_npc("kid2", tr("막내"), Color(0.98, 0.82, 0.6), c + Vector3(4.5, 0, 0.6), 0.55, true)
 		for id in ["heungbu", "kid1", "kid2"]:
 			npcs[id].rotation.y = PI / 2.0
+	elif home == "ch2":
+		# 오누이네: 문이 남쪽(마을 길)을 보는 작은 초가, 처마 밑 짚단과 물독
+		var h := make_house(c + Vector3(0, 0, -0.5), Vector3(3.8, 2.6, 3.0), Color(0.93, 0.88, 0.76), Color(0.8, 0.68, 0.38), "thatch")
+		nb_house[home] = h
+		var jars := StaticBody3D.new()
+		jars.position = c + Vector3(2.5, 0, 1.1)
+		add_child(jars)
+		make_jar(jars, Vector3.ZERO, 0.5, Color(0.45, 0.28, 0.17))
+		make_npc("oppa", tr("오빠"), Color.WHITE, c + Vector3(1.4, 0, 2.5), 0.72, false)
+		make_npc("nui", tr("누이"), Color.WHITE, c + Vector3(-1.3, 0, 2.6), 0.66, false)
+		npcs["oppa"].rotation.y = 0.25
+		npcs["nui"].rotation.y = -0.25
 	build_nb_decor(home)
 
 # 정 단계 꾸밈
@@ -2449,6 +2511,9 @@ func build_nb_decor(home: String) -> void:
 	h.add_child(root)
 	nb_decor[home] = root
 	var c: Vector3 = LOTS[int(NEIGHBORS[home]["lot"])][0]
+	if home == "ch2":
+		build_nb_decor_ch2(root, lv)
+		return
 	if home != "ch1":
 		return
 	# (집 안쪽 좌표: +z 가 문 앞 동쪽)
@@ -2474,6 +2539,64 @@ func build_nb_decor(home: String) -> void:
 			var vg := kit_instance(root, gourd_mesh(Color(0.84, 0.9, 0.66)), Vector3(side * 2.75, 0.0, -0.7 + (k % 2) * 1.3))
 			vg.scale = Vector3.ONE * 0.34
 			vg.rotation.y = k * 1.3
+
+# 오누이네 정 단계: 수수 한 이랑 → 동아줄 걸린 감나무 → 처마 등불·멍석과 밤하늘 별 일곱 개 (집 안쪽 좌표: +z 가 문 앞 남쪽)
+func build_nb_decor_ch2(root: Node3D, lv: int) -> void:
+	if lv >= 1:
+		# 집 서쪽에 수수 한 이랑: 가는 수숫대와 붉은 이삭, 길쭉한 잎
+		var r := RandomNumberGenerator.new()
+		r.seed = 77
+		var items := []
+		for k in 7:
+			var p := Vector3(-2.9 + r.randf_range(-0.12, 0.12), 0, -1.4 + k * 0.5)
+			var hgt := r.randf_range(1.7, 2.2)
+			items.append([p + Vector3(0, hgt / 2.0, 0), Vector3(0.06, hgt, 0.06), Color(0.56, 0.6, 0.32), Vector3(r.randf_range(-5, 5), 0, r.randf_range(-5, 5))])
+			items.append([p + Vector3(0, hgt + 0.14, 0), Vector3(0.17, 0.36, 0.17), Color(0.68, 0.3, 0.2).lerp(Color(0.76, 0.42, 0.24), r.randf()), Vector3(r.randf_range(-15, 15), 0, r.randf_range(-15, 15))])
+			for lf in 2:
+				items.append([p + Vector3((lf * 2 - 1) * 0.2, r.randf_range(0.6, 1.3), 0), Vector3(0.44, 0.03, 0.08), Color(0.48, 0.62, 0.3), Vector3(0, r.randf() * 180.0, (lf * 2 - 1) * -25.0)])
+		items.append([Vector3(-2.9, 0.06, 0.1), Vector3(0.5, 0.12, 3.6), Color(0.46, 0.34, 0.22), Vector3.ZERO])
+		add_blobs(root, items)
+	if lv >= 2:
+		# 집 동쪽 감나무에 굵은 동아줄과 그네 판자
+		var c: Vector3 = LOTS[int(NEIGHBORS["ch2"]["lot"])][0]
+		make_tree(c + Vector3(4.6, 0, -0.6), "Broad1")
+		var t := get_child(get_child_count() - 1)
+		t.reparent(root)
+		var rope := Color(0.82, 0.7, 0.42)
+		for sx in [-0.32, 0.32]:
+			add_box(root, rope, Vector3(0.07, 2.4, 0.07), Vector3(3.9 + sx, 1.85, 0.6))
+		add_mbox(root, plank_mat, Vector3(0.9, 0.08, 0.32), Vector3(3.9, 0.66, 0.6))
+		for k in 5:
+			var g := add_ball(root, Color(0.95, 0.5, 0.12), 0.13, Vector3(4.0 + cos(k * 1.3) * 1.1, 2.6 + (k % 3) * 0.35, -0.1 + sin(k * 1.3) * 1.0))
+			g.scale = Vector3(1, 0.85, 1)
+	if lv >= 3:
+		add_lantern(root, Vector3(-1.0, 1.85, 1.75))
+		add_lantern(root, Vector3(1.0, 1.85, 1.75))
+		# 마당 멍석
+		add_box(root, Color(0.8, 0.68, 0.42), Vector3(1.9, 0.04, 1.3), Vector3(0.0, 0.03, 3.6))
+		for k in 6:
+			add_box(root, Color(0.7, 0.58, 0.34), Vector3(1.9, 0.045, 0.03), Vector3(0.0, 0.035, 3.05 + k * 0.22))
+		# 밤에만 보이는 별 일곱 개 (국자 모양)
+		nb_stars = Node3D.new()
+		root.add_child(nb_stars)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.95, 0.7)
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.9, 0.5)
+		m.emission_energy_multiplier = 3.0
+		var dipper := [Vector3(-3.2, 9.6, -2.0), Vector3(-2.0, 9.9, -2.2), Vector3(-0.9, 9.7, -2.1), Vector3(0.2, 9.2, -2.0), Vector3(0.5, 8.2, -2.0), Vector3(1.9, 7.9, -2.1), Vector3(2.2, 8.9, -2.2)]
+		for sp in dipper:
+			var mi := MeshInstance3D.new()
+			var s := SphereMesh.new()
+			s.radius = 0.16
+			s.height = 0.32
+			mi.mesh = s
+			mi.material_override = m
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = sp
+			nb_stars.add_child(mi)
+		nb_stars.visible = home_night
 
 # 쉬던 이웃: 아침까지 잤거나 다른 마을에 다녀왔으면 새 부탁을 골라 둬요
 func nb_refresh(home: String) -> void:
@@ -2555,6 +2678,16 @@ func nb_small_talk(id: String) -> String:
 			lines = [tr("이야기골 연못엔 달빛 잉어가 산대! 밤에만 나온대."),
 				tr("아빠가 그러는데, 너는 책 속에서 온 아이래. 진짜야?"),
 				tr("나도 크면 아빠처럼 짚신을 잘 삼을 거야.")]
+		"oppa":
+			lines = [tr("해님 노릇은 이제 그만! 마당에서 햇볕 쬐는 게 훨씬 좋아."),
+				tr("고갯길 호랑이 이야기는 이제 웃으면서 할 수 있어."),
+				tr("누이는 밤이 되면 나와. 원래 달님이었거든.")]
+		"nui":
+			lines = [tr("밤하늘 참 예쁘지? 나는 원래 밤이 무서웠는데, 이젠 하나도 안 무서워."),
+				tr("오빠는 낮에만 나와. 해님이었으니까. 히히."),
+				tr("연못에 달이 비치면 꼭 달빛 잉어가 헤엄치는 것 같아.")]
+			if nb_level("ch2") >= 3:
+				lines.append(tr("우리 집 위에 국자 모양 별 일곱 개 보여? 북두칠성이야! 내가 제일 좋아하는 별이야."))
 		_:
 			lines = [tr("정자나무에 등불이 켜지면 너무 예뻐!"),
 				tr("배불러! 이사 오고부터는 밥을 세 그릇씩 먹어."),
@@ -2569,25 +2702,24 @@ func talk_neighbor(id: String) -> void:
 	var giver: String = NEIGHBORS[home]["giver"]
 	var lines := []
 	if not d["met"]:
-		if id != giver:
+		if not NB_GREET_KO.has(id):
 			say([[name, tr("아빠한테 먼저 가 봐! 너 오면 할 말이 있대.")]], Callable())
 			return
-		lines.append([name, tr("아니, 네가 아니냐! 덕분에 우리 식구도 이야기골에 새 집을 얻었단다.")])
-		lines.append([name, tr("흥부네 마을 집도 그대로 두고, 여기서도 오가며 살기로 했지.")])
-		lines.append([name, tr("이웃끼리 서로 돕고 살자꾸나. 날마다 한 가지씩 부탁할 일이 생기면 말하마.")])
+		for l in NB_GREET_KO[id]:
+			lines.append([name, tr(l)])
 		d["met"] = true
 		nb_refresh(home)
 	nb_refresh(home)
 	var r := nb_req(home)
 	if r.is_empty():
 		lines.append([name, nb_small_talk(id)])
-		if id == giver:
+		if id == giver or NEIGHBORS[home].has("night_only"):
 			lines.append(["", tr("(오늘 부탁은 다 들어줬어요. 내 집 잠자리에서 아침까지 자거나 다른 마을에 다녀오면 새 부탁이 생겨요)")])
 		say(lines, func(): save_nb())
 		return
 	if r["who"] != id:
 		lines.append([name, nb_small_talk(id)])
-		lines.append(["", tr("(%s의 부탁이 기다리고 있어요)") % NB_NAMES[r["who"]]])
+		lines.append(["", tr("(%s의 부탁이 기다리고 있어요)") % NB_NAMES[r["who"]] + nb_when_text(r["who"])])
 		say(lines, func(): save_nb())
 		return
 	var t: Dictionary = NB_TEXT[r["id"]]
@@ -2647,6 +2779,8 @@ func nb_finish(home: String, r: Dictionary) -> void:
 	lines.append(["", tr("%s 이웃과 정이 들었어요! (정 %d)") % [NB_NAMES[home], int(d["heart"])]])
 	if lv > lv0:
 		var giver: String = NB_NAMES[NEIGHBORS[home]["giver"]]
+		if NEIGHBORS[home].has("night_only"):
+			giver = NB_NAMES[r["who"]]
 		for l in NB_LEVEL_SAY_KO[home][lv - 1]:
 			lines.append([giver, tr(l)])
 		bonus = int(NB_LEVEL_COINS[lv - 1])
