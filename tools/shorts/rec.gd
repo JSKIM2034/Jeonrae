@@ -11,8 +11,22 @@ func _ready() -> void:
 	cf.set_value("ui", "hero", OS.get_environment("HERO") if OS.get_environment("HERO") != "" else "hero_girl")
 	cf.set_value("ui", "walk_hint_seen", true)
 	cf.set_value("ui", "cam_hint_seen", true)
-	cf.save(sp)
+	# 새 저장은 이야기골에서 시작하니, 녹화할 마을을 저장에 적어 둬요 (2026-12-09). TALES=ch1,ch2 끝낸 이야기, STAGE 집 단계, NB 이웃 정
 	var scene := OS.get_environment("SCENE")
+	var chid: String = {"res://main.tscn": "ch1", "res://chapter2.tscn": "ch2", "res://chapter3.tscn": "ch3", "res://home.tscn": "home"}.get(scene if scene != "" else "res://main.tscn", "ch1")
+	cf.set_value("world", "version", 2)
+	cf.set_value("world", "chapter", chid)
+	cf.set_value("world", "region", chid)
+	var tl := Array(OS.get_environment("TALES").split(",", false))
+	cf.set_value("common", "tales_done", tl)
+	cf.set_value("common", "roads_open", ["home", "ch1", "ch2", "ch3"])
+	cf.set_value("home", "data", {"met": true, "stage": int(OS.get_environment("STAGE")) if OS.get_environment("STAGE") != "" else 1})
+	if OS.get_environment("NB") != "":
+		var nbd := {}
+		for h in tl:
+			nbd[h] = {"i": -1, "st": "rest", "trip": 0, "day": 99, "heart": int(OS.get_environment("NB")), "met": true, "last": -1}
+		cf.set_value("common", "nb", nbd)
+	cf.save(sp)
 	m = load(scene if scene != "" else "res://main.tscn").instantiate()
 	get_tree().root.add_child.call_deferred(m)
 	await get_tree().create_timer(5.0).timeout
@@ -20,6 +34,13 @@ func _ready() -> void:
 		if m.card_tween != null:
 			m.card_tween.kill()
 		m.end_card()
+	# 늦게 뜨는 글 카드(마을 제목 등)도 넘겨요 (2026-12-09)
+	for i in 90:
+		if m.in_card:
+			if m.card_tween != null:
+				m.card_tween.kill()
+			m.end_card()
+		await get_tree().process_frame
 	m.set_weather("clear", true)
 	for c in OS.get_environment("PRE").split(";", false):
 		do_cmd(c)
@@ -88,6 +109,8 @@ func do_cmd(c: String) -> void:
 	match parts[0]:
 		"hide":
 			m.npc(parts[1]).visible = false
+		"night":
+			m.set_home_night(true)
 		"nofollow":
 			m.follow_on = false
 		"setw":
