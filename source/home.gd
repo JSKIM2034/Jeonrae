@@ -2579,24 +2579,69 @@ func build_nb_decor_ch2(root: Node3D, lv: int) -> void:
 		# 밤에만 보이는 별 일곱 개 (국자 모양)
 		nb_stars = Node3D.new()
 		root.add_child(nb_stars)
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = Color(1.0, 0.95, 0.7)
-		m.emission_enabled = true
-		m.emission = Color(1.0, 0.9, 0.5)
-		m.emission_energy_multiplier = 3.0
+		# 반짝이는 별: 카메라를 바라보는 판에 빛나는 심과 십자 빛살, 별마다 다른 박자로 반짝여요 (2026-12-09 사용자 요청)
 		var dipper := [Vector3(-3.2, 9.6, -2.0), Vector3(-2.0, 9.9, -2.2), Vector3(-0.9, 9.7, -2.1), Vector3(0.2, 9.2, -2.0), Vector3(0.5, 8.2, -2.0), Vector3(1.9, 7.9, -2.1), Vector3(2.2, 8.9, -2.2)]
-		for sp in dipper:
-			var mi := MeshInstance3D.new()
-			var s := SphereMesh.new()
-			s.radius = 0.16
-			s.height = 0.32
-			mi.mesh = s
-			mi.material_override = m
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.position = sp
-			nb_stars.add_child(mi)
+		for k in dipper.size():
+			add_twinkle_star(nb_stars, dipper[k], 1.9, Color(1.0, 0.93, 0.68), k * 1.7)
+		# 둘레에 작고 흐린 별
+		var rs := RandomNumberGenerator.new()
+		rs.seed = 1107
+		for k in 40:
+			var p := Vector3(rs.randf_range(-7.0, 7.0), rs.randf_range(6.8, 12.5), rs.randf_range(-3.6, -2.6))
+			var near := false
+			for dp in dipper:
+				near = near or p.distance_to(dp) < 1.0
+			if near:
+				continue
+			add_twinkle_star(nb_stars, p, rs.randf_range(0.45, 0.8), Color(0.85, 0.9, 1.0).lerp(Color(1.0, 0.95, 0.8), rs.randf()), rs.randf() * TAU)
 		nb_stars.visible = home_night
+
+const TWINKLE_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+uniform vec4 star_col : source_color = vec4(1.0, 0.93, 0.68, 1.0);
+uniform float phase = 0.0;
+void vertex() {
+	// 늘 카메라를 바라보게 (크기는 그대로)
+	float sc = length(MODEL_MATRIX[0].xyz);
+	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0] * sc, INV_VIEW_MATRIX[1] * sc, INV_VIEW_MATRIX[2] * sc, MODEL_MATRIX[3]);
+}
+void fragment() {
+	vec2 p = UV * 2.0 - 1.0;
+	float tw = 0.5 + 0.5 * sin(TIME * 2.3 + phase) * sin(TIME * 0.9 + phase * 1.7);
+	float a = 0.12 * sin(TIME * 0.35 + phase);
+	mat2 rot = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+	vec2 q = rot * p;
+	float r = length(p);
+	float core = exp(-r * r * 90.0);
+	float glow = exp(-r * r * 9.0) * (0.25 + 0.2 * tw);
+	float len = 2.2 + 2.8 * tw;
+	float rays = exp(-abs(q.y) * 60.0) * exp(-abs(q.x) * len) + exp(-abs(q.x) * 60.0) * exp(-abs(q.y) * len);
+	vec2 d = vec2(q.x + q.y, q.y - q.x) * 0.7071;
+	float rays2 = (exp(-abs(d.y) * 80.0) * exp(-abs(d.x) * 7.0) + exp(-abs(d.x) * 80.0) * exp(-abs(d.y) * 7.0)) * 0.45 * tw;
+	float v = core * 1.6 + glow + rays * (0.6 + 0.6 * tw) + rays2;
+	v *= smoothstep(1.0, 0.7, r);
+	ALBEDO = mix(star_col.rgb, vec3(1.0), clamp(core * 1.2, 0.0, 1.0)) * v;
+	ALPHA = clamp(v, 0.0, 1.0);
+}
+"""
+var twinkle_shader: Shader
+func add_twinkle_star(parent: Node3D, pos: Vector3, size: float, col: Color, ph: float) -> void:
+	if twinkle_shader == null:
+		twinkle_shader = Shader.new()
+		twinkle_shader.code = TWINKLE_SHADER
+	var mi := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	mi.mesh = q
+	var m := ShaderMaterial.new()
+	m.shader = twinkle_shader
+	m.set_shader_parameter("star_col", col)
+	m.set_shader_parameter("phase", ph)
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.position = pos
+	parent.add_child(mi)
 
 # 쉬던 이웃: 아침까지 잤거나 다른 마을에 다녀왔으면 새 부탁을 골라 둬요
 func nb_refresh(home: String) -> void:
