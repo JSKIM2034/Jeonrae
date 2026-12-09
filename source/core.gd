@@ -4408,7 +4408,7 @@ func gait_bob(phase: float, run: float) -> float:
 # 뼈대를 넣은 Meshy 인물 모델: 모델 크기, 팔을 얼마나 내리는지(A자 자세가 모델마다 달라요)
 const RIGGED_PEOPLE := {
 	"hero": {"scale": 1.27, "offset": -1.0, "arm_down": 0.44, "arm_adj": 0.31, "idle_clip": true},
-	"hero_girl": {"scale": 1.27, "offset": -1.0, "arm_down": 0.44, "arm_adj": 0.31, "idle_clip": true},
+	"hero_girl": {"scale": 1.12, "offset": -1.0, "arm_down": 0.44, "arm_adj": 0.31, "idle_clip": true},
 	"heungbu": {"scale": 1.25, "arm_down": 0.3},
 	"nolbu": {"scale": 1.0, "arm_down": 0.22},
 	"wife": {"scale": 1.2, "arm_down": 0.04},
