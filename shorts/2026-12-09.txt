@@ -1,0 +1,33 @@
+[유튜브 제목]
+3주 전엔 이랬던 전래동화 게임, 지금은? | J&J 개발일지 · 잊혀진 전래동화 #0
+
+[유튜브 설명]
+11월 17일 처음 만든 마을 하나에서, 걸어서 오가는 마을 넷과 고쳐 짓는 내 집, 이사 오는 이웃까지. 잊혀진 전래동화가 3주 동안 자란 모습이에요.
+▶ 설치·가입 없이 휴대폰에서 바로: 채널 이름 누르고 → 프로필 링크 (매일 업데이트 중)
+오늘은 해와 달이 된 오누이가 이야기골 이웃으로 이사 왔어요. 오빠는 낮에, 누이는 밤에만 나와요.
+#인디게임 #게임개발 #전래동화 #한국동화 #AI게임 #Shorts
+
+[인스타 캡션]
+3주 전엔 이랬던 전래동화 게임, 지금은? 🌙
+J&J 개발일지 · 잊혀진 전래동화 #0
+처음 만든 마을 하나 → 걸어서 오가는 마을 넷, 단계별 미니게임, 기와집으로 고치는 내 집, 그리고 오늘 이사 온 오누이 이웃.
+#인디게임 #게임개발 #전래동화 #한국동화 #AI게임
+▶ 프로필 링크 누르면 바로 플레이 (설치·가입 없음, 매일 업데이트 중)
+
+[itch 개발일지 - 한국어]
+잊혀진 전래동화 개발일지 #0: 3주 동안 자란 이야기
+11월 17일 첫 버전은 마을 하나, 동그란 사람들, 휴대폰 터치로만 움직이는 작은 게임이었어요.
+지금은 이야기골을 가운데 두고 흥부네 마을, 오누이 고갯길, 바닷가 마을을 걸어서 오가요.
+감 따기, 우물 긷기 같은 미니게임은 단계별로 길어졌고, 남자·여자 주인공을 고를 수 있어요.
+허름한 초가는 재료를 모아 넓은 초가, 기와집으로 고쳐 지을 수 있어요.
+이야기를 끝내면 그 이야기 사람들이 이웃으로 이사 와서 날마다 부탁을 해요.
+오늘은 오누이가 이사 왔어요. 오빠는 낮에, 누이는 밤에만 집 앞에 나와요.
+
+[itch devlog - English]
+Lost Tales of Korea devlog #0: three weeks of growth
+The first build on November 17 was a single village with round little people, playable only by touch.
+Now Story Hollow sits at the center, and you walk to Heungbu's Village, the Mountain Road and the Seaside Village.
+Minigames like persimmon picking and well drawing grew into multi-stage challenges, and you can play as a boy or a girl.
+Your shabby thatched hut can be rebuilt into a bigger cottage and then a tiled-roof house with materials you gather.
+Finish a tale and its characters move in next door, asking a small favor each day.
+Today the Sun & Moon siblings moved in: Big Brother is out by day, Little Sister only at night.
