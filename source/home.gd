@@ -492,6 +492,8 @@ func lot_text(li: int) -> String:
 		return tr("흥부네 집")
 	if tale == "ch2" and tales.has(tale):
 		return tr("오누이네 집")
+	if tale == "ch3" and tales.has(tale):
+		return tr("토끼·자라네 집")
 	if tale != "" and tales.has(tale):
 		return tr("이사 올\n준비 중")
 	return tr("빈 집터")
@@ -756,6 +758,8 @@ func talk_to(id: String) -> void:
 		talk_moksu()
 	elif nb_home_of(id) != "":
 		talk_neighbor(id)
+	elif id == "haenyeo":
+		talk_haenyeo_stall()
 
 func talk_granny() -> void:
 	var g := tr("이야기꾼 할머니")
@@ -834,6 +838,8 @@ func look_at_thing(id: String) -> void:
 			say([["", tr("흥부네 집. 지붕 위로 박 덩굴이 올라갔다. 흥부네 식구와 쌓은 정: %d") % int(nb_of("ch1")["heart"])]], Callable())
 		elif tale == "ch2" and tales.has(tale):
 			say([["", tr("오누이네 집. 오빠는 낮에, 누이는 밤에 집 앞에 나와 있대요. 오누이와 쌓은 정: %d") % int(nb_of("ch2")["heart"])]], Callable())
+		elif tale == "ch3" and tales.has(tale):
+			say([["", tr("토끼·자라네 집. 토끼는 언덕 굴에, 자라는 작은 연못에 산대요. 토끼·자라와 쌓은 정: %d") % int(nb_of("ch3")["heart"])]], Callable())
 		elif tale != "" and tales.has(tale):
 			say([["", tr("빈 집터. 팻말에 “%s 이사 올 자리”라고 새로 적혀 있다. (이사는 준비 중)") % names[tale]]], Callable())
 		else:
@@ -2415,12 +2421,36 @@ const NB_LEVEL_SAY_KO := {"ch1": [
 	["우리 집 옆에 수수를 한 이랑 심었어.", "수숫대가 빨갛게 물들면 그날 생각이 나. 그래도 이젠 하나도 안 무서워. 네가 자주 와 주니까."],
 	["마당 감나무에 동아줄을 하나 매어 뒀어. 그네처럼 타고 놀아도 돼!", "하늘에서 내려온 동아줄처럼 튼튼하게 꼬았어."],
 	["처마에 등불을 달고 마당엔 멍석을 깔았어.", "밤에 멍석에 누우면 우리 집 위로 별 일곱 개가 반짝여. 밤에 놀러 와, 같이 별 찾자!"],
+], "ch3": [
+	["자라네 연못가에 넓적한 바위를 하나 굴려다 놨어. 자라가 거기서 등껍질을 말린대.", "연잎도 몇 장 띄웠어. 자라가 용궁 같다고 좋아하더라!"],
+	["내 굴 앞에 당근밭을 일궜어! 이번엔 간 말고 당근을 키울 거야.", "다 자라면 하나 뽑아 줄게. 아니, 반 개. 헤헤."],
+	["바닷가 해녀 아주머니가 가끔 우리 집 앞에 좌판을 펴신대! 자라가 용궁 소식을 듣고 싶어서 불렀거든.", "아주머니가 오시는 날엔 톳이랑 미역을 사 갈 수 있어. 처마엔 등불도 달았어!"],
 ]}
 # 처음 인사 (이웃마다, 말 거는 사람마다)
 const NB_GREET_KO := {
 	"heungbu": ["아니, 네가 아니냐! 덕분에 우리 식구도 이야기골에 새 집을 얻었단다.", "흥부네 마을 집도 그대로 두고, 여기서도 오가며 살기로 했지.", "이웃끼리 서로 돕고 살자꾸나. 날마다 한 가지씩 부탁할 일이 생기면 말하마."],
 	"oppa": ["어! 고갯길에서 우리를 도와준 아이다!", "고갯마루 오두막 대신 이야기골에 새 집이 생겼어. 이제 엄마 기다리며 떨지 않아도 돼.", "나는 낮에, 누이는 밤에 집 앞에 있어. 부탁할 게 생기면 말할게!"],
 	"nui": ["어, 너구나! 밤인데도 놀러 와 줬네.", "우리 이야기골로 이사 왔어. 오빠는 해님이었으니까 낮에, 나는 달님이었으니까 밤에 나와.", "부탁할 게 생기면 말할게. 오빠한테도 인사해 줘!"],
+	"rabbit": ["어라, 바닷가에서 본 얼굴이네! 나야 나, 간을 두고 왔다던 꾀 많은 토끼!", "자라랑 같이 이야기골로 이사 왔어. 나는 언덕에 굴을 팠고, 자라는 옆에 작은 연못을 팠지.", "이제 용궁 갈 일은 없으니 마음 편히 살 거야. 부탁할 게 생기면 깡충 달려가 말할게!"],
+	"jara": ["아이고, 반가워요. 바닷가에서 도와주신 분이지요?", "토끼 선생과 이야기골에 함께 이사 왔어요. 처음엔 저 꾀돌이가 얄미웠는데, 이젠 둘도 없는 이웃이에요.", "저는 느리지만 부탁은 잊지 않고 할게요. 토끼 선생한테도 인사해 주세요."],
+}
+# 날씨에 따라 달라지는 이웃 말 (2026-12-11, C-3)
+const NB_WX_KO := {
+	"heungbu": {"rain": "비가 오는구나. 박 덩굴도 오늘은 물을 실컷 마시겠다.", "mist": "안개가 자욱하구나. 이런 날은 길을 잃기 쉬우니 천천히 다니거라.", "clear": "날이 참 좋구나! 이런 날엔 빨래가 잘 마르지."},
+	"kid1": {"rain": "비 오는 날엔 연못 물고기가 숨는대. 그래도 송사리는 나와!", "clear": "해가 쨍쨍하다! 정자나무 그늘에서 놀자."},
+	"kid2": {"rain": "빗소리 좋다! 초가지붕에서 똑똑 소리가 나.", "mist": "안개 속에선 술래잡기하기 딱이야!"},
+	"oppa": {"rain": "비 오는 날은 해님도 쉬는 날이야. 나도 오늘은 좀 쉬어야지.", "clear": "오늘 해 쨍쨍하지? 꼭 내가 띄운 것 같아. 헤헤.", "cloudy": "구름이 해를 가렸네. 해님도 가끔은 숨고 싶대."},
+	"nui": {"rain": "비 오는 밤엔 달이 안 보여서 조금 서운해.", "clear": "오늘 밤은 하늘이 맑아서 별이 잘 보이겠다!", "mist": "안개 낀 밤엔 달빛이 뽀얗게 번져서 예뻐."},
+	"rabbit": {"rain": "비 오는 날은 굴 속이 최고야. 귀가 젖으면 무겁거든.", "clear": "날이 좋으니 깡충깡충 뛰고 싶다! 경주할래? 자라는 너무 느려서 안 껴 줘. 헤헤.", "mist": "안개 낀 날은 숨기 좋은 날이지. 꾀 많은 토끼는 안개를 좋아해."},
+	"jara": {"rain": "비가 오면 제 연못 물이 불어나서 좋아요. 등껍질도 촉촉해지고요.", "clear": "볕이 좋네요. 연못가 바위에서 등껍질을 말려야겠어요.", "cloudy": "흐린 날은 바닷속처럼 어둑해서 마음이 편해요."},
+}
+# 본 결말에 따라 달라지는 이웃 말 (그 이야기에서 본 결말만)
+const NB_END_KO := {
+	"heungbu": {"true": "형님이 마을 사람들한테 고개 숙이던 날, 나는 그날이 제일 기뻤단다.", "greed": "보물에 눈이 멀었던 때가 있었지... 이젠 박 한 통이면 충분하단다.", "original": "형님은 지금도 가끔 담장 밖을 서성이신단다. 언젠간 대문을 활짝 열어 드려야지.", "awkward": "형님과 한집에 살아 보니 아직은 어색하구나. 그래도 조금씩 나아지겠지."},
+	"oppa": {"oppa_sun": "내가 해가 되겠다고 했던 거 기억나? 누이가 밤을 무서워했으니까.", "nui_sun": "누이가 해였을 땐 너무 눈부셔서 아무도 못 쳐다봤대. 누이가 그걸 부끄러워했지.", "mom_saved": "엄마가 서낭당 뒤에서 살아 돌아오셨잖아. 지금도 고갯길에서 떡을 하셔.", "fight": "솔방울로 호랑이를 쫓아낸 밤, 너 진짜 용감했어!"},
+	"nui": {"oppa_sun": "오빠가 해를 맡아 줘서 고마웠어. 덕분에 나는 밤을 좋아하게 됐어.", "nui_sun": "해였을 때 사람들이 자꾸 쳐다봐서 부끄러웠어. 이젠 달님이라 마음이 편해.", "mom_saved": "엄마가 우리를 올려다보던 날 생각나? 나 그날 많이 울었어.", "fight": "횃불 들고 호랑이 쫓던 밤, 하나도 안 무서웠어. 네가 있었으니까."},
+	"rabbit": {"ginseng": "용왕님이 산삼 드시고 나으셨다며? 내 간 대신 산삼이라니, 덕분에 나도 살았지 뭐야.", "plain": "용궁에서 꾀로 빠져나온 건 내가 생각해도 대단해. 근데 용왕님은 괜찮으실까...", "late": "늦게라도 산삼이 가서 다행이야. 나 때문에 용왕님이 오래 앓으셨잖아."},
+	"jara": {"ginseng": "산삼 덕분에 용왕님이 씻은 듯이 나으셨지요. 그 일은 평생 못 잊을 거예요.", "plain": "그때 토끼 선생을 놓쳐서 얼마나 속상했는지... 지금은 이웃이 되었으니 다 괜찮아요.", "late": "늦었어도 약을 구해 온 건 당신이었어요. 용왕님도 늘 고마워하세요."},
 }
 
 # 낮·밤에 따라 오누이가 집 앞에 나와요. 별 일곱 개는 정 10 꾸밈에서 밤에만 보여요
@@ -2439,6 +2469,7 @@ func nb_daynight() -> void:
 				n.visible = not home_night
 	if nb_stars != null and is_instance_valid(nb_stars):
 		nb_stars.visible = home_night
+	nb_stall_refresh()
 
 func nb_waiting_id() -> String:
 	var later := ""
@@ -2499,6 +2530,8 @@ func build_nb_house(home: String) -> void:
 		make_npc("nui", tr("누이"), Color.WHITE, c + Vector3(-1.3, 0, 2.6), 0.66, false)
 		npcs["oppa"].rotation.y = 0.25
 		npcs["nui"].rotation.y = -0.25
+	elif home == "ch3":
+		build_nb_house_ch3(c)
 	build_nb_decor(home)
 
 # 정 단계 꾸밈
@@ -2513,6 +2546,9 @@ func build_nb_decor(home: String) -> void:
 	var c: Vector3 = LOTS[int(NEIGHBORS[home]["lot"])][0]
 	if home == "ch2":
 		build_nb_decor_ch2(root, lv)
+		return
+	if home == "ch3":
+		build_nb_decor_ch3(root, lv)
 		return
 	if home != "ch1":
 		return
@@ -2566,9 +2602,12 @@ func build_nb_decor_ch2(root: Node3D, lv: int) -> void:
 		for sx in [-0.32, 0.32]:
 			add_box(root, rope, Vector3(0.07, 2.4, 0.07), Vector3(3.9 + sx, 1.85, 0.6))
 		add_mbox(root, plank_mat, Vector3(0.9, 0.08, 0.32), Vector3(3.9, 0.66, 0.6))
-		for k in 5:
-			var g := add_ball(root, Color(0.95, 0.5, 0.12), 0.13, Vector3(4.0 + cos(k * 1.3) * 1.1, 2.6 + (k % 3) * 0.35, -0.1 + sin(k * 1.3) * 1.0))
-			g.scale = Vector3(1, 0.85, 1)
+		var gs := []
+		for k in 6:
+			gs.append(Vector3(4.6 + cos(k * 1.1) * 0.95, 2.45 + (k % 3) * 0.3, -0.1 + sin(k * 1.1) * 0.85))
+		var gr := RandomNumberGenerator.new()
+		gr.seed = 31
+		root.add_child(persimmon_cluster(gs, gr))
 	if lv >= 3:
 		add_lantern(root, Vector3(-1.0, 1.85, 1.75))
 		add_lantern(root, Vector3(1.0, 1.85, 1.75))
@@ -2696,6 +2735,7 @@ func refresh_nb_marks() -> void:
 func nb_new_day() -> void:
 	nb_day += 1
 	save_nb()
+	nb_stall_refresh()
 	for home in NEIGHBORS:
 		if tales.has(home):
 			nb_refresh(home)
@@ -2733,10 +2773,28 @@ func nb_small_talk(id: String) -> String:
 				tr("연못에 달이 비치면 꼭 달빛 잉어가 헤엄치는 것 같아.")]
 			if nb_level("ch2") >= 3:
 				lines.append(tr("우리 집 위에 국자 모양 별 일곱 개 보여? 북두칠성이야! 내가 제일 좋아하는 별이야."))
+		"rabbit":
+			lines = [tr("자라는 느려도 한번 한 약속은 꼭 지켜. 그래서 좋아."),
+				tr("굴은 입구가 세 개야. 꾀 많은 토끼는 도망갈 길을 늘 마련해 두거든!"),
+				tr("용궁 구경은 한 번이면 충분해. 바다보다 풀밭이 좋아.")]
+			if nb_level("ch3") >= 2:
+				lines.append(tr("당근밭 봤어? 하루에 한 번씩 물 주고 있어. 아직 하나도 안 뽑아 먹었다니까!"))
+		"jara":
+			lines = [tr("저는 느리지만, 느리니까 길가 꽃을 더 오래 볼 수 있어요."),
+				tr("토끼 선생이 밤마다 굴에서 코를 골아요. 연못까지 들린다니까요."),
+				tr("이야기골 연못 물은 짜지 않아서 처음엔 낯설었어요. 이젠 좋아요.")]
 		_:
 			lines = [tr("정자나무에 등불이 켜지면 너무 예뻐!"),
 				tr("배불러! 이사 오고부터는 밥을 세 그릇씩 먹어."),
 				tr("목수 할아버지가 네 집도 고쳐 준대? 좋겠다!")]
+	# 날씨와 본 결말에 따라 달라지는 말 (2026-12-11)
+	var home := nb_home_of(id)
+	if home != "":
+		for e in endings_seen(home):
+			if NB_END_KO.has(id) and NB_END_KO[id].has(e):
+				lines.append(tr(NB_END_KO[id][e]))
+	if NB_WX_KO.has(id) and NB_WX_KO[id].has(weather):
+		lines.append(tr(NB_WX_KO[id][weather]))
 	nb_talk_i += 1
 	return lines[nb_talk_i % lines.size()]
 
@@ -2841,3 +2899,330 @@ func nb_finish(home: String, r: Dictionary) -> void:
 		refresh_nb_marks()
 		update_quest_text()
 		save_progress())
+
+# ---------- 토끼·자라네 (2026-12-11, 작업 순서 C-3) ----------
+# 별주부전을 끝내면 토끼와 자라가 동북 빈 집터로 이사 와요. 토끼는 풀 언덕 굴에, 자라는 그 옆 작은 연못에.
+# 정 3 연못가 넓적 바위와 연잎 → 정 6 굴 앞 당근밭 → 정 10 처마 등불과 해녀 좌판(가끔 와서 톳·미역을 팔아요)
+const C3_MOUND := Vector3(1.3, 0, -0.5)     # 집터 가운데에서 토끼 언덕까지
+const C3_POND := Vector3(-1.6, 0, 0.3)      # 자라 연못
+const C3_POND_R := Vector2(1.25, 0.95)
+const C3_STALL := Vector3(4.6, 0, 2.5)      # 해녀 좌판 (집터 동남쪽)
+var nb_stall: Node3D
+var nb_stall_goods: Node3D
+
+func build_nb_house_ch3(c: Vector3) -> void:
+	var h := Node3D.new()
+	h.position = c
+	add_child(h)
+	nb_house["ch3"] = h
+	# 토끼 언덕: 풀이 덮인 둔덕과 남쪽으로 난 굴, 굴 앞에 파낸 흙
+	kit_instance(h, burrow_mesh(), C3_MOUND)
+	add_solid(c + C3_MOUND + Vector3(0, 0.5, -0.1), Vector3(2.6, 1.0, 2.3), Color(0, 0, 0, 0))
+	# 자라 연못: 작은 물웅덩이, 물가 돌 몇 개
+	var pc := c + C3_POND
+	flat_ellipse(pc, C3_POND_R.x, C3_POND_R.y, 0.05, water_material(1, Vector4(pc.x, pc.z, C3_POND_R.x, C3_POND_R.y), Color(0.14, 0.38, 0.46), Color(0.45, 0.7, 0.66)))
+	var r := RandomNumberGenerator.new()
+	r.seed = 303
+	var stones := []
+	for a in [0.4, 1.1, 2.6, 3.3, 4.3, 5.5]:
+		var f := r.randf_range(1.0, 1.12)
+		var big := r.randf_range(0.25, 0.42)
+		stones.append([pc + Vector3(cos(a) * C3_POND_R.x * f, 0.02, sin(a) * C3_POND_R.y * f), Vector3(big, big * r.randf_range(0.45, 0.65), big * 0.8), stone_color(r), Vector3(r.randf_range(-10, 10), r.randf() * 360.0, 0)])
+	add_blobs(self, stones, stone_blob_mat)
+	add_solid(pc + Vector3(0, 0.5, 0), Vector3(C3_POND_R.x * 1.7, 1.0, C3_POND_R.y * 1.6), Color(0, 0, 0, 0))
+	# 물가 갈대 몇 포기
+	var st := MeshKit.begin()
+	for k in 6:
+		var a := 3.6 + k * 0.32
+		kit_reed(st, Vector3(-1.6 + cos(a) * 1.3, 0, 0.3 + sin(a) * 1.0), r.randf_range(0.7, 1.1), r)
+	kit_instance(h, MeshKit.finish(st))
+	make_npc("rabbit", tr("토끼"), Color.WHITE, c + Vector3(1.9, 0, 2.6), 0.62, true)
+	make_npc("jara", tr("자라"), Color.WHITE, c + Vector3(-1.4, 0, 2.3), 0.62, true)
+	npcs["rabbit"].rotation.y = -0.3
+	npcs["jara"].rotation.y = 0.3
+
+# 토끼·자라네 정 단계 (집터 안쪽 좌표: +z 가 남쪽 마을 길)
+func build_nb_decor_ch3(root: Node3D, lv: int) -> void:
+	if lv >= 1:
+		# 연못 가운데 넓적 바위(자라가 등껍질을 말려요)와 연잎·연꽃
+		var r := RandomNumberGenerator.new()
+		r.seed = 311
+		add_blobs(root, [[C3_POND + Vector3(0.25, 0.08, -0.15), Vector3(0.75, 0.2, 0.55), Color(0.5, 0.48, 0.44), Vector3(0, 20, 4)],
+			[C3_POND + Vector3(-0.2, 0.06, -0.35), Vector3(0.35, 0.14, 0.3), Color(0.44, 0.43, 0.4), Vector3(0, 50, 0)]], stone_blob_mat)
+		var st := MeshKit.begin()
+		var pads := [[-0.6, 0.35, 0.22], [0.55, 0.45, 0.18], [-0.75, -0.25, 0.16], [0.85, -0.1, 0.14]]
+		for pd in pads:
+			kit_lotus_pad(st, C3_POND + Vector3(pd[0], 0.04, pd[1]), pd[2], r.randf() * TAU, Color(0.3, 0.55, 0.26))
+		kit_lotus_flower(st, C3_POND + Vector3(-0.6, 0.07, 0.35), 1.0)
+		kit_instance(root, MeshKit.finish(st))
+	if lv >= 2:
+		# 굴 동쪽 당근밭: 북돋운 두둑 세 줄에 당근 어깨와 깃털 같은 잎, 뽑아 둔 당근 몇 개
+		var field := Vector3(4.6, 0, -0.9)
+		for row in 3:
+			var rz := field.z - 1.0 + row * 1.0
+			kit_instance(root, ridge_mesh(), Vector3(field.x, 0, rz))
+			for k in 5:
+				var cm := kit_instance(root, carrot_mesh(false), Vector3(field.x - 0.9 + k * 0.45 + (row % 2) * 0.12, 0.1, rz))
+				cm.rotation.y = k * 1.7 + row
+				cm.scale = Vector3.ONE * 1.35
+		var r2 := RandomNumberGenerator.new()
+		r2.seed = 77
+		for k in 3:
+			var pm := kit_instance(root, carrot_mesh(true), field + Vector3(-1.45 + k * 0.08, 0.02, 1.55 + k * 0.16))
+			pm.rotation.y = 0.4 + k * 0.5
+			pm.scale = Vector3.ONE * 1.4
+		add_solid(get_nb_center("ch3") + field + Vector3(0, 0.3, 0), Vector3(2.4, 0.6, 2.8), Color(0, 0, 0, 0))
+	if lv >= 3:
+		# 굴 언덕 앞 처마 대신 장대 등불 둘
+		for x in [0.25, 2.35]:
+			add_mcyl(root, dark_wood_mat, 0.04, 0.05, 1.9, Vector3(x, 0.95, 0.75))
+			add_mbox(root, dark_wood_mat, Vector3(0.36, 0.05, 0.05), Vector3(x, 1.88, 0.75))
+			add_lantern(root, Vector3(x + (0.12 if x > 1.3 else -0.12), 1.62, 0.75))
+		build_nb_stall(root)
+	nb_stall_refresh()
+
+func get_nb_center(home: String) -> Vector3:
+	return LOTS[int(NEIGHBORS[home]["lot"])][0]
+
+# 해녀 좌판: 나무 평상 위에 소쿠리(톳·미역, 생선), 굴 껍데기 더미, 물동이
+func build_nb_stall(root: Node3D) -> void:
+	nb_stall = Node3D.new()
+	nb_stall.position = C3_STALL
+	root.add_child(nb_stall)
+	for sx in [-0.55, 0.55]:
+		for sz in [-0.3, 0.3]:
+			add_mbox(nb_stall, dark_wood_mat, Vector3(0.08, 0.42, 0.08), Vector3(sx, 0.21, sz))
+	add_mbox(nb_stall, plank_mat, Vector3(1.3, 0.06, 0.75), Vector3(0, 0.44, 0))
+	nb_stall_goods = Node3D.new()
+	nb_stall.add_child(nb_stall_goods)
+	var g1 := kit_instance(nb_stall_goods, fruit_basket_mesh("greens"), Vector3(-0.35, 0.47, 0.0))
+	g1.scale = Vector3.ONE * 0.75
+	var g2 := kit_instance(nb_stall_goods, fruit_basket_mesh("fish"), Vector3(0.35, 0.47, 0.05))
+	g2.scale = Vector3.ONE * 0.75
+	var sp := kit_instance(nb_stall_goods, shell_pile_mesh(), Vector3(0.95, 0.0, 0.35))
+	sp.scale = Vector3.ONE * 0.6
+	var body := StaticBody3D.new()
+	nb_stall.add_child(body)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.3, 0.9, 0.75)
+	cs.shape = bs
+	cs.position.y = 0.45
+	body.add_child(cs)
+	if not npcs.has("haenyeo"):
+		var at := get_nb_center("ch3") + C3_STALL + Vector3(0, 0, -0.8)
+		make_npc("haenyeo", tr("해녀 아주머니"), Color.WHITE, at, 0.95, true)
+
+# 해녀는 정 10이 되면 낮에 가끔(이틀에 한 번꼴: 아침까지 자거나 다른 마을에 다녀오면 바뀌어요) 좌판을 펴요
+func nb_haenyeo_here() -> bool:
+	return tales.has("ch3") and nb_level("ch3") >= 3 and not home_night and (nb_day + trips) % 2 == 0
+
+func nb_stall_refresh() -> void:
+	var here := nb_haenyeo_here()
+	if npcs.has("haenyeo"):
+		(npcs["haenyeo"] as Node3D).visible = here
+	if nb_stall_goods != null and is_instance_valid(nb_stall_goods):
+		nb_stall_goods.visible = here
+
+const STALL_GOODS := [["tot", 2, 10], ["miyeok", 2, 12]]
+func talk_haenyeo_stall() -> void:
+	var name := tr("해녀 아주머니")
+	var d := nb_of("ch3")
+	var key := nb_day * 1000 + trips
+	if int(d.get("sold", -1)) == key:
+		say([[name, tr("오늘 가져온 건 다 팔았단다. 다음에 또 오마. 토끼랑 자라가 하도 불러 대서 말이야.")]], Callable())
+		return
+	var opts := []
+	for g in STALL_GOODS:
+		opts.append(tr("%s %d줌 (%d냥)") % [item_name("herb", g[0]), g[1], g[2]])
+	opts.append(tr("다음에"))
+	say([[name, tr("오늘은 이야기골에 좌판을 폈단다. 자라가 용궁 소식을 듣고 싶다고 하도 불러서 말이야.")],
+		[name, tr("갓 따 온 톳이랑 미역이 있단다. 이웃 부탁에 쓰렴. 하루에 한 가지만 팔 수 있어.")]], func():
+		ask(name, tr("무엇을 살까요? (가진 엽전 %d냥)") % coins, opts, func(i: int):
+			if i < 0 or i >= STALL_GOODS.size():
+				return
+			var g: Array = STALL_GOODS[i]
+			if coins < int(g[2]):
+				say([[name, tr("엽전이 조금 모자라는구나. 다음에 또 오렴.")]], Callable())
+				return
+			coins -= int(g[2])
+			var k := "herb." + String(g[0])
+			req_bought[k] = int(req_bought.get(k, 0)) + int(g[1])
+			d["sold"] = key
+			save_requests()
+			save_nb()
+			save_progress()
+			sfx("coin")
+			say([[name, tr("자, 여기 있다. 바다 냄새 맡으며 맛있게 쓰렴.")],
+				["", tr("%s %d줌을 샀어요. 이웃 부탁에 쓸 수 있어요. (도감에는 직접 딴 것만 올라가요)") % [item_name("herb", g[0]), int(g[1])]]], func():
+				refresh_nb_marks()
+				update_quest_text())))
+
+# 토끼 언덕: 풀 덮인 둔덕(지름 약 3.4, 높이 약 1.1), 남쪽 비탈에 굴 입구와 흙 테두리, 굴 앞에 파낸 흙 (땅 y=0)
+func burrow_hill_h(x: float, z: float) -> float:
+	var blobs := [[0.0, -0.25, 0.95, 1.05], [0.6, 0.1, 0.6, 0.55], [-0.55, 0.05, 0.62, 0.5]]
+	var h := 0.0
+	for b in blobs:
+		var dx := x - float(b[0])
+		var dz := z - float(b[1])
+		h = maxf(h, float(b[3]) * exp(-(dx * dx + dz * dz) / (float(b[2]) * float(b[2]))))
+	var a := atan2(z, x)
+	var edge := 1.75 * (1.0 + 0.08 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 7.0))
+	var t := clampf(Vector2(x, z).length() / edge, 0.0, 1.0)
+	return h * (1.0 - pow(t, 3.0)) + 0.025 * sin(x * 9.0 + z * 4.0) * sin(z * 7.0 - x * 3.0) * (1.0 - t)
+
+func burrow_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("burrow"):
+		return prop_mesh_cache["burrow"]
+	var st := MeshKit.begin()
+	var nr := 14
+	var na := 44
+	var rows := []
+	for ri in nr + 1:
+		var t := float(ri) / nr
+		var row := []
+		for ai in na:
+			var a := TAU * ai / na
+			var edge := 1.75 * (1.0 + 0.08 * sin(a * 3.0 + 1.0) + 0.05 * sin(a * 7.0))
+			var x := cos(a) * edge * t
+			var z := sin(a) * edge * t
+			row.append(Vector3(x, burrow_hill_h(x, z) + 0.005, z))
+		rows.append(row)
+	var grass := Color(0.38, 0.58, 0.27)
+	var grass2 := Color(0.5, 0.66, 0.32)
+	var earth := Color(0.46, 0.34, 0.22)
+	var colf := func(q: Vector3) -> Color:
+		var k := clampf(q.y / 1.05, 0.0, 1.0)
+		var nz := sin(q.x * 13.0 + q.z * 7.0) * sin(q.z * 11.0 - q.x * 5.0)
+		var c0 := grass.lerp(grass2, 0.5 + 0.5 * nz)
+		# 아래 둘레는 흙이 드러나고, 위는 볕에 바랜 풀빛
+		c0 = earth.lerp(c0, smoothstep(0.0, 0.06, q.y))
+		return c0.lightened(k * 0.12)
+	for ri in nr:
+		for ai in na:
+			var a1 := (ai + 1) % na
+			var p00: Vector3 = rows[ri][ai]
+			var p01: Vector3 = rows[ri][a1]
+			var p10: Vector3 = rows[ri + 1][ai]
+			var p11: Vector3 = rows[ri + 1][a1]
+			MeshKit.quad(st, p00, p10, p11, p01, colf.call(p00), colf.call(p10), colf.call(p11), colf.call(p01))
+	# 굴 입구: 남쪽 비탈의 높이 0.3 쯤 되는 곳
+	var hz := 0.0
+	while hz < 1.6 and burrow_hill_h(0.0, hz) > 0.3:
+		hz += 0.01
+	var p := Vector3(0.0, burrow_hill_h(0.0, hz), hz)
+	var e := 0.02
+	var n := Vector3(-(burrow_hill_h(e, hz) - burrow_hill_h(-e, hz)) / (2.0 * e), 1.0, -(burrow_hill_h(0.0, hz + e) - burrow_hill_h(0.0, hz - e)) / (2.0 * e)).normalized()
+	var u := Vector3(1, 0, 0)
+	var v := n.cross(u).normalized()
+	if v.y < 0.0:
+		v = -v
+	# 드러난 흙 테두리 → 굴 안쪽은 깊어질수록 새까맣게
+	var dirt := Color(0.5, 0.37, 0.24)
+	var rim := []
+	var hole := []
+	for i in 21:
+		var a := TAU * i / 20.0
+		var w := 1.0 + 0.06 * sin(a * 5.0)
+		rim.append(p + n * 0.012 + u * cos(a) * 0.46 * w + v * sin(a) * 0.38 * w)
+		hole.append(p + n * 0.02 + u * cos(a) * 0.3 * w + v * sin(a) * 0.25 * w)
+	MeshKit.fan(st, p + n * 0.012, rim, dirt, dirt.darkened(0.1))
+	MeshKit.fan(st, p + n * 0.02 - v * 0.03, hole, Color(0.03, 0.02, 0.015), Color(0.16, 0.1, 0.06))
+	# 위쪽 테두리: 흙이 둥글게 솟은 입술
+	for i in 11:
+		var a0 := PI * 0.05 + PI * 0.9 * i / 11.0
+		var a1 := PI * 0.05 + PI * 0.9 * (i + 1) / 11.0
+		MeshKit.tube(st, p + n * 0.03 + u * cos(a0) * 0.33 + v * sin(a0) * 0.28, p + n * 0.03 + u * cos(a1) * 0.33 + v * sin(a1) * 0.28, 0.05, 0.05, dirt.darkened(0.05), 5)
+	# 굴 앞에 파낸 흙 한 무더기와 흙 부스러기
+	var clod := func(k: float, _q: Vector3) -> Color:
+		return Color(0.42, 0.31, 0.2).lerp(Color(0.56, 0.43, 0.29), k)
+	kit_mound(st, Vector3(0.05, 0.0, hz + 0.5), 0.42, [[0.0, 0.0, 0.22, 0.12], [0.15, 0.1, 0.14, 0.08]], 9, clod, 6, 24)
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	for k in 7:
+		var cp := Vector3(r.randf_range(-0.6, 0.6), 0.02, hz + r.randf_range(0.3, 0.95))
+		MeshKit.ball(st, cp, Vector3(0.04, 0.025, 0.035) * r.randf_range(0.7, 1.3), Color(0.45, 0.33, 0.22), 5, 3)
+	# 꼭대기와 비탈의 풀포기
+	for k in 26:
+		var a := r.randf() * TAU
+		var rr := r.randf_range(0.2, 1.4)
+		var gx := cos(a) * rr
+		var gz := sin(a) * rr
+		if absf(gx) < 0.5 and gz > hz - 0.45 and gz < hz + 0.4:
+			continue
+		var gp := Vector3(gx, burrow_hill_h(gx, gz), gz)
+		for b in 3:
+			var ba := r.randf() * TAU
+			MeshKit.leaf(st, gp, Vector3(cos(ba) * 0.3, 1.0, sin(ba) * 0.3), Vector3(-sin(ba), 0, cos(ba)), r.randf_range(0.14, 0.24), 0.03, grass.darkened(0.08).lerp(grass2, r.randf()), 0.3, "long")
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["burrow"] = m
+	return m
+
+# 북돋운 두둑 한 줄 (길이 2.2, 폭 0.6, 땅 y=0)
+func ridge_mesh() -> ArrayMesh:
+	if prop_mesh_cache.has("ridge"):
+		return prop_mesh_cache["ridge"]
+	var st := MeshKit.begin()
+	var nx := 16
+	var nz := 6
+	for i in nx:
+		for k in nz:
+			var pts := []
+			var cols := []
+			for q in [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]]:
+				var x := -1.1 + 2.2 * float(q[0]) / nx
+				var zf := float(q[1]) / nz * 2.0 - 1.0
+				var y := 0.13 * (1.0 - zf * zf) * (1.0 - pow(absf(x) / 1.1, 6.0)) + 0.01 * sin(x * 23.0 + zf * 5.0)
+				pts.append(Vector3(x, maxf(y, 0.0) + 0.005, zf * 0.32))
+				cols.append(Color(0.4, 0.29, 0.19).lerp(Color(0.52, 0.39, 0.26), 0.5 + 0.5 * sin(x * 17.0 + zf * 9.0)))
+			MeshKit.quad(st, pts[0], pts[1], pts[2], pts[3], cols[0], cols[1], cols[2], cols[3])
+	var m := MeshKit.finish(st)
+	prop_mesh_cache["ridge"] = m
+	return m
+
+# 당근: 흙 위로 솟은 주황 어깨(가로 주름)와 깃털처럼 갈라진 잎. pulled 면 뽑아서 눕힌 뾰족한 당근 한 개 (땅 y=0)
+func carrot_mesh(pulled: bool) -> ArrayMesh:
+	var key := "carrot_pulled" if pulled else "carrot"
+	if prop_mesh_cache.has(key):
+		return prop_mesh_cache[key]
+	var st := MeshKit.begin()
+	var orange := Color(0.95, 0.5, 0.12)
+	var ctrl := []
+	if pulled:
+		ctrl = [[0.0, 0.0, 0.006, 0.006], [0.06, 0.0, 0.02, 0.02], [0.16, 0.0, 0.035, 0.035], [0.25, 0.0, 0.045, 0.045], [0.3, 0.0, 0.042, 0.042], [0.315, 0.0, 0.02, 0.02]]
+	else:
+		ctrl = [[-0.04, 0.0, 0.04, 0.04], [0.02, 0.0, 0.048, 0.048], [0.06, 0.0, 0.044, 0.044], [0.075, 0.0, 0.02, 0.02]]
+	var rings := []
+	for rg in smooth_rings(ctrl, 3, true):
+		var c: Vector3 = rg[0]
+		rings.append([Vector3(0, c.z, 0), rg[1], rg[2]])
+	kit_loft(st, rings, Vector3(1, 0, 0), Vector3(0, 0, 1), 12, func(t: float, a: float) -> Color:
+		var k := orange.lerp(Color(1.0, 0.6, 0.2), 0.3 * sin(a * 3.0))
+		if fmod(t * 9.0, 1.0) < 0.14:
+			k = k.darkened(0.18)
+		if t > 0.9:
+			k = k.lerp(Color(0.55, 0.55, 0.22), 0.6)
+		return k)
+	var top := Vector3(0, 0.315 if pulled else 0.075, 0)
+	var r := RandomNumberGenerator.new()
+	r.seed = 61 if pulled else 62
+	for i in 6:
+		var a := TAU * i / 6.0 + r.randf_range(-0.2, 0.2)
+		var d := Vector3(cos(a) * 0.45, 1.0, sin(a) * 0.45).normalized()
+		var stem_len := r.randf_range(0.26, 0.38)
+		var tip := top + d * stem_len
+		MeshKit.tube(st, top, tip, 0.006, 0.004, Color(0.36, 0.56, 0.22), 4)
+		var side := Vector3(-sin(a), 0, cos(a))
+		for j in 3:
+			var bp := top + d * stem_len * (0.45 + j * 0.25)
+			for sg in [-1.0, 1.0]:
+				MeshKit.leaf(st, bp, (d + side * sg * 0.9).normalized(), d, 0.1 - j * 0.015, 0.045, Color(0.3, 0.55, 0.2).lerp(Color(0.42, 0.64, 0.26), r.randf()), 0.2, "tooth")
+		MeshKit.leaf(st, tip - d * 0.02, d, side, 0.06, 0.03, Color(0.34, 0.58, 0.22), 0.2, "tooth")
+	var m := MeshKit.finish(st)
+	if pulled:
+		# 눕히기: 뿌리가 옆으로 (만든 축 y → x)
+		var st2 := MeshKit.begin()
+		kit_append(st2, m, Transform3D(Basis(Vector3(0, 0, 1), -PI / 2.0 + 0.12), Vector3(-0.15, 0.045, 0)))
+		m = MeshKit.finish(st2)
+	prop_mesh_cache[key] = m
+	return m

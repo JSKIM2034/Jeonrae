@@ -152,6 +152,14 @@ func do_cmd(c: String) -> void:
 					m.gam_color(fr[i]["node"], 1.0)
 					pick_cd = 0.15
 					return
+		"nbgrow":
+			# 이웃 정 단계를 올려 꾸밈이 톡 솟아나게 (2026-12-11): nbgrow:ch3:6
+			var d: Dictionary = m.nb_of(parts[1])
+			d["heart"] = int(parts[2])
+			m.build_nb_decor(parts[1])
+			m.pop3d(m.nb_decor[parts[1]], true)
+			m.sfx("good")
+			m.burst3d(m.get_nb_center(parts[1]) + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.5))
 		"welldrag":
 			if m.mg_active and m.w.get("state", "") == "pull":
 				m.well_drag(26.0, 33.0)
