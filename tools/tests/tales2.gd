@@ -73,7 +73,7 @@ func run() -> void:
 	await frames(3)
 	m.current_thing = m.find_thing()
 	check(m.current_thing.get("kind", "") == "tale", "piece is the nearest thing")
-	check(m.action_text(m.current_thing) == "살펴보기", "action says look")
+	check(m.action_text(m.current_thing) == m.tr("살펴보기"), "action says look")
 	m.on_action()
 	check(m.talking, "piece text shown")
 	await settle()

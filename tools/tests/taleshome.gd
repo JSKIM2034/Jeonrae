@@ -59,7 +59,7 @@ func run() -> void:
 	var hints: Array = m.granny_hints()
 	var has_hint := false
 	for h in hints:
-		if String(h).contains(m.tr("장독대")):
+		if String(h) == m.tr("이 마을에도 잊힌 이야기 조각이 숨어 있단다. 할미 집 장독대 옆이랑 서쪽 빈 집터를 한번 살펴보렴."):
 			has_hint = true
 	check(has_hint, "granny hints at hidden pieces")
 	# 마당 조각: 가까이 가서 줍기
