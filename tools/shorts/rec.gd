@@ -160,6 +160,29 @@ func do_cmd(c: String) -> void:
 			m.pop3d(m.nb_decor[parts[1]], true)
 			m.sfx("good")
 			m.burst3d(m.get_nb_center(parts[1]) + Vector3(0, 1.0, 0), Color(1.0, 0.75, 0.5))
+		"nbreq":
+			# 이웃 부탁 걸어 두기: nbreq:ch3:t_jilgyeong:asked (2026-12-11)
+			var d2: Dictionary = m.nb_of(parts[1])
+			for i in m.NB_REQ.size():
+				if m.NB_REQ[i]["id"] == parts[2]:
+					d2["i"] = i
+			d2["st"] = parts[3] if parts.size() > 3 else ""
+			m.refresh_nb_marks()
+		"herbset":
+			m.herb_counts[m.item_index("herb", parts[1])] = int(parts[2])
+		"opt":
+			m.on_option(int(parts[1]))
+		"adv":
+			m.last_advance_ms = 0
+			if m.talking and not m.asking:
+				m.next_line()
+		"act":
+			m.current_thing = m.find_thing()
+			m.on_action()
+		"sayline":
+			m.say([[m.tr(parts[1]), m.tr(parts[2])]], Callable())
+		"face":
+			m.player.rotation.y = float(parts[1])
 		"welldrag":
 			if m.mg_active and m.w.get("state", "") == "pull":
 				m.well_drag(26.0, 33.0)
