@@ -14,7 +14,8 @@ for f in os.listdir(ROOT):
     if f.startswith("index.") and f != "index.html" and not f.endswith((".png", ".json")):
         os.remove(os.path.join(ROOT, f))
 for f in os.listdir(out):
-    if f in ("index.html", "index.wasm") or f.endswith(".png"):
+    # 아이콘과 로딩 그림(index.png, index.icon.png, index.apple-touch-icon.png)도 새로 복사해요 (2026-12-10 시그니처 아이콘)
+    if f in ("index.html", "index.wasm"):
         continue
     shutil.copy(os.path.join(out, f), os.path.join(ROOT, f))
 wasm = open(os.path.join(out, "index.wasm"), "rb").read()
