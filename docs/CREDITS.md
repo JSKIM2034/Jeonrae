@@ -17,6 +17,7 @@
 |---|---|---|---|
 | Godot Engine 4.4.1 | godotengine.org | MIT | 배포하는 게임에 Godot 라이선스 문구와 포함된 서드파티 라이선스 표시 (Engine.get_license_text 로 화면에 띄울 수 있음) |
 | 주아체 (Jua) | 우아한형제들 | SIL Open Font License 1.1 | 크레딧에 글꼴 이름과 라이선스 표기. 글꼴 자체를 따로 팔면 안 됨 |
+| 본고딕 (Noto Sans CJK JP/SC Bold, 일본어·중국어 글자) | Google, Adobe | SIL Open Font License 1.1 | 게임에 쓰는 글자만 뽑아 넣음. 크레딧에 글꼴 이름과 라이선스 표기 |
 
 ## 캐릭터 (원화 → 3D → 뼈대)
 
@@ -56,7 +57,7 @@
 
 ```
 엔진: Godot Engine (MIT License)
-글꼴: 주아체 © 우아한형제들 (SIL Open Font License 1.1)
+글꼴: 주아체 © 우아한형제들, Noto Sans CJK © Google·Adobe (SIL Open Font License 1.1)
 일부 3D 모델: Model created with Meshy – CC BY 4.0 License (https://www.meshy.ai)
 ```
 
